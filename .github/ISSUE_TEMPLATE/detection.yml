@@ -1,0 +1,30 @@
+name: Wrong or missing finding
+description: A finding that is not real, or a bug that no check reported
+labels: [detection]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [Finding that is not real, Bug that was missed]
+    validations:
+      required: true
+  - type: input
+    id: check
+    attributes:
+      label: Check and rule
+      description: As shown in the report. For a missed bug, the check you expected it from, if any.
+      placeholder: access, open-authority-write
+  - type: textarea
+    id: code
+    attributes:
+      label: Smallest contract that shows it
+      render: solidity
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it is wrong, or how the bug is exploited
+    validations:
+      required: true

@@ -1,0 +1,35 @@
+name: Bug report
+description: A command fails, or a check gives no result when it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not post private code, node URLs or an unpatched vulnerability of another project.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran, what you expected and what you got. Include the row of the check from report.md.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce it
+      description: A public repository and commit, or a small contract that shows it.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `reentrix doctor` and `forge --version`
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and Python version
+      placeholder: macOS 15, Python 3.12
+    validations:
+      required: true
