@@ -18,4 +18,4 @@ jobs:
           version: v1.10.1
       - run: sudo apt-get update && sudo apt-get install -y z3
       - run: pip install slither-analyzer==0.11.3 -e .
-      - run: python -m unittest tests/test_solprobe.py
+      - run: python tests/test_solprobe.py
