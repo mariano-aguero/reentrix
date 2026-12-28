@@ -1,0 +1,12 @@
+{
+  "name": "solprobe",
+  "description": "Security review of Foundry projects",
+  "owner": { "name": "Mariano Aguero", "url": "https://github.com/mariano-aguero" },
+  "plugins": [
+    {
+      "name": "solprobe",
+      "source": "./",
+      "description": "Scan a Foundry project, review what the scan cannot see, and settle each bug and fix with a test"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "solprobe",
+  "version": "0.1.0",
+  "description": "Security review of Foundry projects: scanners, access control, test quality, mutation and fuzzing, with every bug and fix settled by a test",
+  "author": { "name": "Mariano Aguero" },
+  "homepage": "https://github.com/mariano-aguero/solprobe#readme",
+  "repository": "https://github.com/mariano-aguero/solprobe",
+  "license": "MIT",
+  "keywords": ["solidity", "security", "foundry", "audit", "smart-contracts", "mutation-testing"]
+}

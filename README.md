@@ -11,7 +11,15 @@ It is a first pass and a way to settle doubts. It does not replace an audit.
 
 ## Install
 
-Needs Python 3.10 and [Foundry](https://getfoundry.sh) 1.10 or later. Not on PyPI yet:
+Needs Python 3.10 and [Foundry](https://getfoundry.sh) 1.10 or later.
+
+As a Claude Code plugin, which brings the command and the review skill:
+
+```
+/plugin install solprobe --marketplace mariano-aguero/solprobe
+```
+
+As a command. It is not on PyPI yet:
 
 ```
 git clone https://github.com/mariano-aguero/solprobe
@@ -28,6 +36,9 @@ solprobe doctor
 | `suite` | forge | failing tests |
 | `lint` | forge lint | high, medium and low lints |
 | `slither` | Slither | detectors above informational |
+| `wake` | Wake | detectors above informational |
+| `semgrep` | semgrep with [Decurity's rules](https://github.com/Decurity/semgrep-smart-contracts) | patterns taken from real DeFi exploits |
+| `workflows` | zizmor | GitHub Actions that leak secrets or run untrusted input |
 | `secrets` | gitleaks | keys and tokens in the working tree |
 | `dependencies` | osv-scanner | known vulnerabilities in lockfiles outside `lib` and `node_modules` |
 | `access` | own analysis | functions that change an owner, a role or a protected setting without checking the caller |
@@ -38,6 +49,10 @@ solprobe doctor
 | `brutalize` | forge test --brutalize | code that breaks when memory is dirty |
 | `symbolic` | forge test --symbolic, z3 | `check_` and `prove_` functions, for every input within the bounds |
 | `medusa` | medusa | properties, when the project has a `medusa.json` |
+| `necessist` | Necessist | lines of a test that can be removed without the test failing |
+| `fork` | forge | tests that pass locally and fail on a live chain, with `--fork-url` |
+
+The semgrep rules are not part of this project. `solprobe rules` downloads them at a fixed commit. Their license is CC BY-NC-SA 4.0, which does not allow commercial use, so check it before using them in paid work.
 
 `smells` and `mutation` matter most for generated test suites, which often reach every line and assert little.
 
@@ -47,10 +62,11 @@ solprobe doctor
 
 Options for `scan`:
 
-- `--quick` leaves out mutation, fuzz and medusa.
+- `--quick` leaves out mutation, fuzz, medusa and necessist.
 - `--only CHECK ...` runs the named checks.
 - `--files FILE ...` limits mutation to those files. Use it on a large project.
 - `--budget SECONDS` limits each check. The default is 300.
+- `--fork-url URL` and `--fork-block NUMBER` also run the tests on a live chain. The node sees the requests your tests make. The URL stays out of the report. `verify` takes both options too.
 - `--fail-on SEVERITY` sets the exit code for CI.
 
 Exit codes: 0 done, 1 finding at or above `--fail-on`, 2 could not run, 3 some check gave no full result.
@@ -74,6 +90,8 @@ A fix that `holds` stopped that one test. It can still leave another way in.
 - Nothing here finds economic attacks, price manipulation or wrong business rules by itself. Those need invariants written for the project, or a person.
 - Its detection rate has not been measured against published audits yet.
 - Mutation compiles and reruns the suite for each edit, with 64 runs per fuzz test and 16 per invariant. One file with 85 edits and a suite of 600 tests took 9 minutes on a 10-core laptop. A file that does not finish within `--budget` gives no result, and the report names it.
+- Wake 5.0.0 compiles up to Solidity 0.8.38. On a newer version `wake` is shown as `failed`.
+- Necessist needs a suite that passes, and a `Vm` interface that declares `envBytes`, which forge-std has. Version 4.1.0 asks for Rust 1.96; 3.3.1 builds with 1.92.
 - Some unnoticed changes are harmless, such as `++i` turned into `i++`. Read them before writing a test.
 - Overloads of one function are told apart by line, as in `transfer@42`.
 - Hardhat projects are not supported.
@@ -82,10 +100,10 @@ A fix that `holds` stopped that one test. It can still leave another way in.
 
 Building and testing a project runs its code. Checks run on temporary copies, and a project with `ffi = true` is refused unless you pass `--allow-ffi`. Neither is a sandbox. Use a container for code you do not trust.
 
-## With an AI assistant
+## The review skill
 
 `skills/solprobe/SKILL.md` describes a review that starts from the report and only counts a bug when `verify` confirms it. The command line tool uses no model.
 
 ## License
 
-MIT. Slither, medusa and the other tools are separate programs with their own licenses.
+MIT. Slither, Wake, medusa and the other tools are separate programs with their own licenses.
