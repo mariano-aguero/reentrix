@@ -73,7 +73,8 @@ A fix that `holds` stopped that one test. It can still leave another way in.
 - `access` reads Solidity, not intent. It treats any `caller()` in assembly as a check, and it misses an open write to roles kept in structs inside mappings, as in OpenZeppelin's AccessControl.
 - Nothing here finds economic attacks, price manipulation or wrong business rules by itself. Those need invariants written for the project, or a person.
 - Its detection rate has not been measured against published audits yet.
-- Mutation compiles and reruns the suite for each edit, with 64 runs per fuzz test and 16 per invariant. A large project takes tens of minutes. A file that does not finish within `--budget` gives no result, and the report names it.
+- Mutation compiles and reruns the suite for each edit, with 64 runs per fuzz test and 16 per invariant. One file with 85 edits and a suite of 600 tests took 9 minutes on a 10-core laptop. A file that does not finish within `--budget` gives no result, and the report names it.
+- Some unnoticed changes are harmless, such as `++i` turned into `i++`. Read them before writing a test.
 - Overloads of one function are told apart by line, as in `transfer@42`.
 - Hardhat projects are not supported.
 
