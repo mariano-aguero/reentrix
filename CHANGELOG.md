@@ -4,6 +4,9 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor b
 
 ## Unreleased
 
+- New check, `accounts`: functions where anyone can change the record of another user. On 17 audits it had not seen it reported 2 known bugs, one of them missed by every other check. The [benchmark](benchmark/README.md#the-accounts-check) has the numbers and the noise.
+- `access` accepts a call such as `roles.checkRole(ROLE, msg.sender)` as a check when the interface leaves out `view`, and follows `Base.f()` to that version of the function.
+
 ## 0.5.0
 
 - `report.md` has one row per rule for findings below high severity. On 15 audits it went from 1,985 rows to 515. `report.json` still has one entry per finding.

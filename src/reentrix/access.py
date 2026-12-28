@@ -197,8 +197,10 @@ class Analyzer:
         found = self.unit.nodes.get(reference.get("referencedDeclaration"))
         if not found or found["nodeType"] not in ("FunctionDefinition", "ModifierDefinition"):
             return None
-        is_super = reference.get("expression", {}).get("name") == "super"
-        if is_super or found not in self.members:
+        before = reference.get("expression", {})
+        # `super.f()` and `Base.f()` run that version, not the most derived one.
+        names_base = self.unit.nodes.get(before.get("referencedDeclaration"), {}).get("nodeType") == "ContractDefinition"
+        if before.get("name") == "super" or names_base or found not in self.members:
             return found
         return next(node for node in self.members if signature(node) == signature(found))
 
@@ -235,6 +237,9 @@ def is_external(callee: dict) -> bool:
 def delegates_check(callee: dict) -> bool:
     """`acl.requireAdmin(msg.sender)` or `acl.canCall(msg.sender)`, but not `token.balanceOf(msg.sender)`."""
     kind = callee.get("typeDescriptions", {}).get("typeString", "")
+    # Some interfaces leave out `view`: `acl.checkRole(ROLE, msg.sender)`.
+    if is_external(callee) and callee.get("memberName", "").startswith(("check", "require", "only")):
+        return True
     return is_external(callee) and " view" in kind and ("returns" not in kind or kind.endswith("returns (bool)"))
 
 

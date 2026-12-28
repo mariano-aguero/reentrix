@@ -28,6 +28,7 @@ To try your copy as a plugin, start Claude Code with `claude --plugin-dir ./path
 | `scanners.py` | checks that run another tool on the code |
 | `quality.py` | checks that run or read the tests |
 | `access.py` | who can change owners, roles and settings |
+| `accounts.py` | who can change the record of another user |
 | `verify.py` | proofs and fixes |
 | `tools.py` | `doctor` and `setup` |
 

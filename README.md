@@ -91,6 +91,7 @@ This downloads them at a fixed commit to `~/.cache/reentrix`. Without them, the 
 | `secrets` | gitleaks | keys and tokens in the working tree |
 | `dependencies` | osv-scanner | known vulnerabilities in lockfiles outside `lib` and `node_modules` |
 | `access` | own analysis | functions that change an owner, a role or a protected setting without checking the caller |
+| `accounts` | own analysis | functions where anyone can change the record of another user |
 | `smells` | own analysis | tests that assert nothing, compare a value with itself, accept any revert or mock the code under test |
 | `coverage` | forge coverage | lines and branches reached, per function |
 | `mutation` | forge test --mutate | edits to the code that no test notices |
@@ -107,7 +108,7 @@ This downloads them at a fixed commit to `~/.cache/reentrix`. Without them, the 
 
 Install the dependencies of the project first, then scan it like any other. Foundry has to be installed, because reentrix compiles with `forge` in a temporary copy. Your project and its Hardhat config are not changed.
 
-- Checks that read the contracts work: `slither`, `wake`, `semgrep`, `access`, `secrets`, `dependencies` and `workflows`. `lint` does too, from Solidity 0.8 on.
+- Checks that read the contracts work: `slither`, `wake`, `semgrep`, `access`, `accounts`, `secrets`, `dependencies` and `workflows`. `lint` does too, from Solidity 0.8 on.
 - `verify` works, with the proof written as a Solidity test.
 - Checks that run or read the tests need tests in Solidity (`.t.sol`). Tests in JavaScript or TypeScript are not run, so those checks are shown as `skipped`.
 - The Hardhat config is read as text and never run. reentrix takes the sources folder, the compiler version, the optimizer and `viaIR` from it. If yours computes them, add a `foundry.toml`, which is always used first.
@@ -155,6 +156,7 @@ The review did better, but do not read it as 100%: the projects are few and smal
 ## Limits
 
 - `access` reads Solidity, not intent. It treats any `caller()` in assembly as a check, and it misses an open write to roles kept in structs inside mappings, as in OpenZeppelin's AccessControl.
+- `accounts` cannot tell a mistake from a function left open on purpose, such as claiming a reward for someone else. Most of its findings are of that kind, so they are rated medium and need reading.
 - Nothing here finds economic attacks, price manipulation or wrong business rules by itself. Those need invariants written for the project, or a person.
 - Mutation compiles and reruns the suite for each edit, with 64 runs per fuzz test and 16 per invariant. One file with 85 edits and a suite of 600 tests took 9 minutes on a 10-core laptop. A file that does not finish within `--budget` gives no result, and the report names it.
 - Wake 5.0.0 compiles up to Solidity 0.8.38. On a newer version `wake` is shown as `failed`.

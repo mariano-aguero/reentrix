@@ -66,6 +66,26 @@ In 2024-06-thorchain the script scans the Avalanche contracts. The Ethereum ones
 
 Of the 299 findings rated high, 2 were known bugs, so the obvious step was to lower the ones that Slither does not confirm. Two versions of that rule were tried. The first moved the bug in tempo-feeamm out of high, and the second the one in nextgen, so neither is in the tool. Severities are the same as in 0.4.1. The rows went down by joining names of the same problem, leaving out mocks, and using one row per rule below high.
 
+## The accounts check
+
+Added after the runs above, so it is not in those numbers. It reports functions where anyone can change the record of another user. It was tuned on the 15 audits above plus 2026-01-tempo-stablecoin-dex, where it finds 2 known bugs that served as its model: 2024-05-munchables H-01 and `cancel` in stablecoin-dex.
+
+The test was the rest of EVMbench, 23 audits. The rule to accept it was written before the run: at least one known bug, and 3 findings or fewer per project on average. Six did not compile or ran out of time: taiko, noya, olas, size, blackhole and the second munchables. In 4 of the other 17 the dependencies had to be installed by hand.
+
+| | As tested | After the fix below |
+|---|---|---|
+| Projects | 17 | 17 |
+| Findings | 34 | 20 |
+| Findings per project | 2.0 | 1.2 |
+| Known bugs found, of 36 | 2 | 2 |
+
+- **2024-01-curves H-05:** `onlyOwner` compares the caller and ignores the result. The finding is on `setManager`, which uses that modifier, and not on the modifier itself. No other check reported it.
+- **2025-04-virtuals H-01:** `addValidator` has no access control. `access` already reported it.
+
+The fix came after reading the results: 13 of the findings were one permission check written in a way the tool did not recognise, and another was a function that takes a signature. The second column is therefore not an independent measurement.
+
+Most of the other findings are functions left open on purpose, such as claiming for another user or buying a listed item.
+
 ## The review skill
 
 A coding agent followed the published skill on a clean copy of each project: no audit report, no git history, no network, and no hint about known bugs. One run per project, with Claude Opus 5.6 and reentrix 0.4.1, on 2026-12-28.

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import hardhat, quality, report, scanners
 from .access import access
+from .accounts import accounts
 from .model import SEVERITIES, CheckRun
 from .project import Project
 from .shell import CheckError, run
@@ -24,6 +25,7 @@ QUICK = {
     "secrets": scanners.secrets,
     "dependencies": scanners.dependencies,
     "access": access,
+    "accounts": accounts,
     "smells": quality.smells,
     "coverage": quality.coverage,
     "brutalize": quality.brutalize,

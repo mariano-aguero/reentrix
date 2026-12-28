@@ -112,6 +112,13 @@ class Verify(unittest.TestCase):
                 self.assertEqual((code, result["proof"]), (1, "not confirmed"))
 
 
+class Accounts(unittest.TestCase):
+    def test_flags_only_the_functions_open_to_anyone(self):
+        _, report = scan(PROJECTS / "accounts", "--only", "accounts")
+        functions = ("cancel", "remove", "lockOnBehalf", "setManager")
+        self.assertEqual(found(report), {(f"Open.{name}", "unchecked-account") for name in functions})
+
+
 class Access(unittest.TestCase):
     def test_reports_open_functions_and_no_guarded_one(self):
         _, report = scan(PROJECTS / "access", "--only", "access")
