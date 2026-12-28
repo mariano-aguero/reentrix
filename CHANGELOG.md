@@ -4,6 +4,10 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor b
 
 ## Unreleased
 
+## 0.4.0
+
+- Installs in Codex, GitHub Copilot CLI and Gemini CLI, and in Cursor, OpenCode and others through `npx skills`. The skill asks before installing the command where the agent does not provide it.
+
 ## 0.3.0
 
 - Hardhat projects. forge compiles a temporary copy, and the checks that read the contracts run as usual. Checks that need tests in Solidity are shown as `skipped` when the project has none.

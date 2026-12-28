@@ -47,4 +47,4 @@ Commit subjects follow [Conventional Commits](https://www.conventionalcommits.or
 
 ## Releasing
 
-Claude Code caches a plugin by its version, so users get a change only after the version goes up. Set the new one in `.claude-plugin/plugin.json` and `pyproject.toml`, rename `## Unreleased` in the CHANGELOG, merge, tag the commit `v<version>` and publish a GitHub release with that section as notes.
+Agents cache a plugin by its version, so users get a change only after the version goes up. Set the new one in `.claude-plugin/plugin.json`, `gemini-extension.json` and `pyproject.toml`, rename `## Unreleased` in the CHANGELOG, merge, tag the commit `v<version>` and publish a GitHub release with that section as notes.

@@ -289,6 +289,13 @@ printf '#!/bin/sh\\n' > {folder}/$name && /bin/chmod +x {folder}/$name
         self.assertIn("Failed:", done.stdout)
 
 
+class Release(unittest.TestCase):
+    def test_every_manifest_has_the_same_version(self):
+        manifests = [json.loads((ROOT / name).read_text())["version"] for name in (".claude-plugin/plugin.json", "gemini-extension.json")]
+        self.assertIn(f'version = "{manifests[0]}"', (ROOT / "pyproject.toml").read_text())
+        self.assertEqual(manifests[0], manifests[1])
+
+
 class Safety(unittest.TestCase):
     def test_refuses_a_project_with_ffi(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -1,4 +1,16 @@
+<p align="center">
+  <img src="assets/banner.png" alt="reentrix: a snake that bites its own tail around a contract, next to a call that runs before the balance is set to zero">
+</p>
+
 # reentrix
+
+[![CI](https://github.com/mariano-aguero/reentrix/actions/workflows/ci.yml/badge.svg)](https://github.com/mariano-aguero/reentrix/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/mariano-aguero/reentrix?color=22c55e)](https://github.com/mariano-aguero/reentrix/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-22c55e)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab?logo=python&logoColor=white)](pyproject.toml)
+[![Solidity](https://img.shields.io/badge/Solidity-Foundry%20%7C%20Hardhat-363636?logo=solidity)](#hardhat-projects)
+[![Agents](https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Codex%20%7C%20Copilot%20%7C%20Gemini-7c3aed)](#install)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-2dd4bf)](CONTRIBUTING.md)
 
 Security checks for Solidity projects built with Foundry or Hardhat. One command runs the scanners, checks who can call what, measures the test suite and joins the results per function.
 
@@ -13,17 +25,26 @@ It is a first pass and a way to settle doubts. It does not replace an audit.
 
 Needs Python 3.10 and [Foundry](https://getfoundry.sh) 1.10 or later.
 
-As a Claude Code plugin, which brings the command and the review skill:
+### In a coding agent
+
+Each of these adds the review skill. Then ask the agent for a security review of your project.
+
+| Agent | Command |
+|---|---|
+| Claude Code | `/plugin install reentrix --marketplace mariano-aguero/reentrix` |
+| Codex | `codex plugin marketplace add mariano-aguero/reentrix`<br>`codex plugin add reentrix@reentrix` |
+| GitHub Copilot CLI | `copilot plugin marketplace add mariano-aguero/reentrix`<br>`copilot plugin install reentrix@reentrix` |
+| Gemini CLI | `gemini extensions install https://github.com/mariano-aguero/reentrix` |
+| Cursor, OpenCode and others | `npx skills add mariano-aguero/reentrix` |
+
+In Claude Code the plugin also brings the `reentrix` command. In the others the skill asks you before installing it, or you can do it yourself as shown below.
+
+### As a command
+
+It needs no agent and uses no model. It is not on PyPI yet:
 
 ```
-/plugin install reentrix --marketplace mariano-aguero/reentrix
-```
-
-As a command. It is not on PyPI yet:
-
-```
-git clone https://github.com/mariano-aguero/reentrix
-uv tool install ./reentrix
+uv tool install git+https://github.com/mariano-aguero/reentrix
 ```
 
 ### The other tools
@@ -34,7 +55,7 @@ Foundry is the only one that is required. The rest are optional, and `setup` ins
 reentrix setup
 ```
 
-It lists the exact commands and asks before running them. With the plugin, Claude Code shows you the same list and asks for your approval.
+It lists the exact commands and asks before running them. In a coding agent, the skill tells it to show you the same list and wait for your approval.
 
 | Tools | Installed with |
 |---|---|
