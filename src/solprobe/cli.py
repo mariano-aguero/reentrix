@@ -91,6 +91,7 @@ def parse() -> argparse.Namespace:
 
     scan_cmd = commands.add_parser("scan", parents=[common], help="run the checks and write a report")
     scan_cmd.add_argument("--only", nargs="+", choices=CHECKS, metavar="CHECK", help=f"any of: {', '.join(CHECKS)}")
+    scan_cmd.add_argument("--files", nargs="+", default=[], metavar="FILE", help="mutate only these files, as in src/Vault.sol")
     scan_cmd.add_argument("--quick", action="store_true", help=f"leave out {', '.join(DEEP)}")
     scan_cmd.add_argument("--out", type=Path, help="report folder (default <project>/.solprobe)")
     scan_cmd.add_argument("--fail-on", choices=SEVERITIES, help="exit 1 on a finding this severe or worse")
@@ -131,6 +132,10 @@ def work(args: argparse.Namespace) -> int:
             result = verify(project, args.proof, args.fix, args.budget)
             print(json.dumps(result, indent=2))
             return 0 if result["proof"] == "confirmed" and result.get("fix") != "rejected" else 1
+        unknown = [file for file in args.files if not (project.base / file).is_file()]
+        if unknown:
+            raise CheckError("failed", f"--files names files that are not in the project: {', '.join(unknown)}")
+        project.focus = args.files
         names = args.only or [name for name in CHECKS if not (args.quick and name in DEEP)]
         result = report.build(project, scan(project, names, args.budget))
     report.write(result, out)

@@ -49,6 +49,7 @@ Options for `scan`:
 
 - `--quick` leaves out mutation, fuzz and medusa.
 - `--only CHECK ...` runs the named checks.
+- `--files FILE ...` limits mutation to those files. Use it on a large project.
 - `--budget SECONDS` limits each check. The default is 300.
 - `--fail-on SEVERITY` sets the exit code for CI.
 
@@ -72,7 +73,7 @@ A fix that `holds` stopped that one test. It can still leave another way in.
 - `access` reads Solidity, not intent. It treats any `caller()` in assembly as a check, and it misses an open write to roles kept in structs inside mappings, as in OpenZeppelin's AccessControl.
 - Nothing here finds economic attacks, price manipulation or wrong business rules by itself. Those need invariants written for the project, or a person.
 - Its detection rate has not been measured against published audits yet.
-- Mutation reruns the suite for each edit. On a large project, raise `--budget` or expect an `inconclusive` result that names the files left out.
+- Mutation compiles and reruns the suite for each edit, with 64 runs per fuzz test. A large project takes tens of minutes. A file that does not finish within `--budget` gives no result, and the report names it.
 - Hardhat projects are not supported.
 
 ## Untrusted projects

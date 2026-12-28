@@ -77,6 +77,7 @@ class Project:
         self.src = self.config["src"].rstrip("/") + "/"
         self.test = self.config["test"].rstrip("/") + "/"
         self.base = self.copy("base", root)
+        self.focus: list[str] = []  # files to mutate; empty means all
         self.units: list[Unit] = []
         self.functions: list[Function] = []
         self._lines: dict[str, list[int]] = {}

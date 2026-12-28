@@ -8,7 +8,7 @@ from .model import CheckRun, Finding
 from .project import Project, walk
 from .shell import CheckError, run
 
-TEST_NAME = re.compile(r"^(test|invariant|statefulFuzz|check|prove)")
+TEST_NAME = re.compile(r"^(test|invariant|statefulFuzz|check_|prove_)")
 CHECK_NAME = re.compile(r"^(assert|require$|revert$|fail$|expect(Revert|PartialRevert|Emit|Call|SafeMemory))")
 BROKEN = "Failure"
 
@@ -148,10 +148,9 @@ def mocks_own_code(project: Project, analyzer: Analyzer, target: dict) -> bool:
 
 def mutation(project: Project, budget: float) -> CheckRun:
     """Change the code in small ways and list the changes no test notices."""
-    files = [
-        file for file in dict.fromkeys(function.file for function in project.functions)
-        if any(function.file == file and function.is_entry for function in project.functions)
-    ]
+    files = project.focus or {function.file for function in project.functions if function.is_entry}
+    # Smallest first: a file that does not finish yields nothing, so the short ones go before it.
+    files = sorted(files, key=lambda file: (project.base / file).stat().st_size)
     root = project.copy("mutation")
     deadline = time.monotonic() + budget
     totals = dict.fromkeys(("total", "killed", "survived", "invalid", "timed_out"), 0)
@@ -162,7 +161,7 @@ def mutation(project: Project, budget: float) -> CheckRun:
             unfinished.append(file)
             continue
         try:
-            report = run(["forge", "test", "--mutate", file, "--json"], root, left).json()
+            report = run(["forge", "test", "--mutate", file, "--json", "--fuzz-runs", "64"], root, left).json()
         except CheckError as error:
             if error.status != "timeout":
                 raise
@@ -185,8 +184,8 @@ def mutation(project: Project, budget: float) -> CheckRun:
     if totals["timed_out"]:
         note += f", {totals['timed_out']} timed out"
     if unfinished:
-        note += f", not finished: {', '.join(unfinished)}"
-    return CheckRun("mutation", status, note, data={**totals, "survivors": survivors, "unfinished": unfinished})
+        note += f", not finished: {', '.join(unfinished)}; raise --budget or pick files with --files"
+    return CheckRun("mutation", status, note, data={**totals, "survivors": survivors, "measured": [f for f in files if f not in unfinished]})
 
 
 def one_line(text: str) -> str:
@@ -242,9 +241,9 @@ def medusa(project: Project, budget: float) -> CheckRun:
 
 def symbolic(project: Project, budget: float) -> CheckRun:
     """Prove check_ and prove_ functions for every input, within the solver's bounds."""
-    if not has_tests(project, "^(check|prove)"):
+    if not has_tests(project, "^(check|prove)_"):
         return CheckRun("symbolic", "skipped", "the project has no check_ or prove_ functions")
-    cmd = ["forge", "test", "--symbolic", "--json", "--match-test", "^(check|prove)"]
+    cmd = ["forge", "test", "--symbolic", "--json", "--match-test", "^(check|prove)_"]
     results = outcomes(run(cmd, project.copy("symbolic"), budget).json())
     states = {name: (result.get("symbolic") or {}).get("status") for name, result in results.items()}
     findings = [

@@ -59,7 +59,7 @@ def function_map(project: Project, runs: dict[str, CheckRun], findings: list[dic
             continue
         label = function.label
         hits = (covered or {}).get(label, {"lines": [0, 0], "branches": [0, 0]})
-        measured = "survivors" in mutation.data and function.file not in mutation.data["unfinished"]
+        measured = "survivors" in mutation.data and function.file in mutation.data["measured"]
         rows.append({
             "function": label,
             "file": function.file,
