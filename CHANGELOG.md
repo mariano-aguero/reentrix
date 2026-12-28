@@ -4,6 +4,8 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor b
 
 ## Unreleased
 
+- Benchmark on 5 public audits, with its script and results.
+
 ## 0.4.1
 
 - Published on PyPI: `uv tool install reentrix`.

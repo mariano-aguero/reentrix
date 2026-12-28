@@ -141,11 +141,16 @@ reentrix verify examples/vault examples/vault/poc/VaultPoC.t.sol --fix examples/
 
 A fix that `holds` stopped that one test. It can still leave another way in.
 
+## How much it finds
+
+Little by itself. On 5 public audits picked at random, the automatic checks found **0 of the 15** known high severity bugs and printed 1,111 findings. Those bugs were mistakes in the logic of each protocol, and scanners look for known patterns. The review skill was not measured.
+
+Use the scan to clear known patterns and to choose where to read first, never as proof that a project is safe. The rules, each bug and the script are in [benchmark](https://github.com/mariano-aguero/reentrix/blob/main/benchmark/README.md).
+
 ## Limits
 
 - `access` reads Solidity, not intent. It treats any `caller()` in assembly as a check, and it misses an open write to roles kept in structs inside mappings, as in OpenZeppelin's AccessControl.
 - Nothing here finds economic attacks, price manipulation or wrong business rules by itself. Those need invariants written for the project, or a person.
-- Its detection rate has not been measured against published audits yet.
 - Mutation compiles and reruns the suite for each edit, with 64 runs per fuzz test and 16 per invariant. One file with 85 edits and a suite of 600 tests took 9 minutes on a 10-core laptop. A file that does not finish within `--budget` gives no result, and the report names it.
 - Wake 5.0.0 compiles up to Solidity 0.8.38. On a newer version `wake` is shown as `failed`.
 - Necessist needs a suite that passes, and a `Vm` interface that declares `envBytes`, which forge-std has. Version 4.1.0 asks for Rust 1.96; 3.3.1 builds with 1.92.
