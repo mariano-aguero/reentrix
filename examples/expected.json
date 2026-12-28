@@ -1,0 +1,5 @@
+[
+  { "function": "Vault.withdraw", "rule": "reentrancy" },
+  { "function": "Vault.setOwner", "rule": "open-authority-write" },
+  { "function": "Vault.sweep", "rule": "erc20-unchecked-transfer" }
+]

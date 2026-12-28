@@ -1,0 +1,14 @@
+__pycache__/
+*.egg-info/
+.venv/
+dist/
+build/
+out/
+cache/
+.solprobe/
+.env
+.env.*
+.DS_Store
+.claude/
+.cursor/
+.aider*

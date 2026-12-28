@@ -1,0 +1,33 @@
+--- a/src/Vault.sol
++++ b/src/Vault.sol
+@@ -27,13 +27,10 @@
+         balanceOf[msg.sender] += msg.value;
+     }
+ 
+-    /// Planted: the balance is written after the call.
+     function withdraw(uint256 amount) external {
+-        uint256 balance = balanceOf[msg.sender];
+-        require(balance >= amount, "balance");
++        balanceOf[msg.sender] -= amount;
+         (bool ok,) = msg.sender.call{ value: amount }("");
+         require(ok, "send");
+-        balanceOf[msg.sender] = balance - amount;
+     }
+ 
+     function setFee(uint256 newFee) external onlyOwner {
+@@ -41,13 +38,11 @@
+         fee = newFee;
+     }
+ 
+-    /// Planted: anyone can take ownership.
+-    function setOwner(address newOwner) external {
++    function setOwner(address newOwner) external onlyOwner {
+         owner = newOwner;
+     }
+ 
+-    /// Planted: a token that returns false is treated as paid.
+     function sweep(address token, uint256 amount) external onlyOwner {
+-        IToken(token).transfer(owner, amount);
++        require(IToken(token).transfer(owner, amount), "transfer");
+     }
+ }
