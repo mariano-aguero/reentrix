@@ -11,6 +11,9 @@ SAME_PROBLEM = {
     "reentrancy-no-eth": "reentrancy",
     "reentrancy-eth": "reentrancy",
     "reentrancy-benign": "reentrancy",
+    "unsafe-erc20-call": "erc20-unchecked-transfer",
+    "transfer-return-value-not-checked": "erc20-unchecked-transfer",
+    "unprotected-privileged-setter": "open-authority-write",
 }
 
 

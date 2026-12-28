@@ -17,11 +17,11 @@ def verify(project: Project, proof: Path, fix: Path | None, budget: float) -> di
     target = f"{project.test}{proof.name}"
     if (root / target).exists() and not (project.root / target).samefile(proof):
         raise CheckError("failed", f"{target} already exists in the project; rename the proof")
-    suite_before = _tests(root, budget, "--no-match-path", target)
+    suite_before = _tests(root, budget, project.fork, "--no-match-path", target)
     sizes_before = _oversized(project, root, budget)
     if (root / target).resolve() != proof.resolve():
         shutil.copy(proof, root / target)
-    before = _tests(root, budget, "--match-path", target)
+    before = _tests(root, budget, project.fork, "--match-path", target)
     reasons = [f"{name}: {result['status']} {result.get('reason') or ''}".strip() for name, result in before.items() if result["status"] != "Success"]
     reasons += _empty_tests(root, target, budget)
     if not before or reasons:
@@ -35,8 +35,8 @@ def verify(project: Project, proof: Path, fix: Path | None, budget: float) -> di
     )
     if patched.returncode != 0:
         raise CheckError("failed", f"the patch does not apply: {patched.stdout.strip()}")
-    after = _tests(root, budget, "--match-path", target)
-    suite_after = _tests(root, budget, "--no-match-path", target)
+    after = _tests(root, budget, project.fork, "--match-path", target)
+    suite_after = _tests(root, budget, project.fork, "--no-match-path", target)
     reasons = []
     if set(after) != set(before):
         reasons.append("the proof could not run after the fix, so it says nothing about it")
@@ -47,8 +47,8 @@ def verify(project: Project, proof: Path, fix: Path | None, budget: float) -> di
     return {**result, "fix": "rejected" if reasons else "holds", "reasons": reasons}
 
 
-def _tests(root: Path, budget: float, *selection: str) -> dict:
-    return outcomes(run(["forge", "test", "--json", *selection], root, budget).json())
+def _tests(root: Path, budget: float, fork: dict, *selection: str) -> dict:
+    return outcomes(run(["forge", "test", "--json", *selection], root, budget, fork).json())
 
 
 def _empty_tests(root: Path, target: str, budget: float) -> list[str]:

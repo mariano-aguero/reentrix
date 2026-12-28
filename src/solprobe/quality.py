@@ -197,6 +197,47 @@ def one_line(text: str) -> str:
     return text if len(text) <= 80 else text[:77] + "..."
 
 
+def necessist(project: Project, budget: float) -> CheckRun:
+    """Remove each line of the tests in turn. A test that still passes did not need it."""
+    root = project.copy("necessist")
+    cmd = ["necessist", "--framework", "foundry", "--no-sqlite", "--timeout", "30"]
+    status, note = "ran", ""
+    try:
+        output = run(cmd, root, budget)
+        text = output.stdout
+        if output.code != 0 or "candidates in" not in text:
+            raise CheckError("failed", (output.stderr or text).strip()[-400:])
+    except CheckError as error:
+        if error.status != "timeout":
+            raise
+        status, note, text = "inconclusive", f"{error.note}; results up to that point", error.partial
+    findings = [
+        Finding("necessist", "unneeded-test-line", "low", f"the test passes without {one_line(code)}", file, int(line))
+        for file, line, code in re.findall(r"^(\S+\.sol):(\d+):\S+ `(.*)` passed$", text, re.M)
+    ]
+    if "nonbuildable" in text:
+        status, note = "inconclusive", "some test files could not be instrumented"
+    return CheckRun("necessist", status, note, findings)
+
+
+def fork(project: Project, budget: float) -> CheckRun:
+    """Run the suite on top of a live chain, where tokens and other contracts are the real ones."""
+    if not project.fork:
+        return CheckRun("fork", "skipped", "needs --fork-url")
+    root = project.copy("fork")
+    local = outcomes(run(["forge", "test", "--json"], root, budget).json())
+    live = outcomes(run(["forge", "test", "--json"], root, budget, project.fork).json())
+    if not live:
+        return CheckRun("fork", "skipped", "the project has no tests")
+    findings = [
+        Finding("forge test", "fails-on-live-chain", "medium", reason(live[name]), function=name)
+        for name in sorted(failing(live) - failing(local))
+    ]
+    block = project.fork.get("FOUNDRY_FORK_BLOCK_NUMBER")
+    note = f"{len(live)} tests at " + (f"block {block}" if block else "the latest block, so another run can differ")
+    return CheckRun("fork", note=note, findings=findings)
+
+
 def has_tests(project: Project, prefix: str) -> bool:
     return any(
         node["nodeType"] == "FunctionDefinition" and re.match(prefix, node["name"])

@@ -9,8 +9,9 @@ from pathlib import Path
 class CheckError(Exception):
     """A check could not produce a result. `status` ends up in the report."""
 
-    def __init__(self, status: str, note: str):
+    def __init__(self, status: str, note: str, partial: str = ""):
         super().__init__(note)
+        self.partial = partial  # what the tool printed before a timeout
         self.status = status
         self.note = note
 
@@ -45,8 +46,12 @@ def run(cmd: list[str], cwd: Path, timeout: float, extra_env: dict | None = None
         stdout, stderr = proc.communicate(timeout=timeout)
     except BaseException as error:
         os.killpg(proc.pid, signal.SIGKILL)
-        proc.communicate()
+        partial, _ = proc.communicate()
         if isinstance(error, subprocess.TimeoutExpired):
-            raise CheckError("timeout", f"{cmd[0]} stopped after {timeout:.0f} s") from None
+            raise CheckError("timeout", f"{cmd[0]} stopped after {timeout:.0f} s", partial) from None
         raise
+    # Node URLs usually carry an API key, and output ends up in the report.
+    secret = (extra_env or {}).get("FOUNDRY_ETH_RPC_URL")
+    if secret:
+        stdout, stderr = stdout.replace(secret, "<fork url>"), stderr.replace(secret, "<fork url>")
     return Output(proc.returncode, stdout, stderr)

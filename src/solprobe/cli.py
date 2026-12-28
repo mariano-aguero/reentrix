@@ -18,6 +18,9 @@ QUICK = {
     "suite": quality.suite,
     "lint": scanners.lint,
     "slither": scanners.slither,
+    "wake": scanners.wake,
+    "semgrep": scanners.semgrep,
+    "workflows": scanners.workflows,
     "secrets": scanners.secrets,
     "dependencies": scanners.dependencies,
     "access": access,
@@ -25,14 +28,19 @@ QUICK = {
     "coverage": quality.coverage,
     "brutalize": quality.brutalize,
     "symbolic": quality.symbolic,
+    "fork": quality.fork,
 }
 # Each of these uses every core, so they run one at a time.
-DEEP = {"mutation": quality.mutation, "fuzz": quality.fuzz, "medusa": quality.medusa}
+DEEP = {"mutation": quality.mutation, "fuzz": quality.fuzz, "medusa": quality.medusa, "necessist": quality.necessist}
 CHECKS = {**QUICK, **DEEP}
 
 TOOLS = {
     "forge": ("required", "https://getfoundry.sh (1.10 or later)"),
     "slither": ("slither", "uv tool install slither-analyzer"),
+    "wake": ("wake", "uv tool install eth-wake"),
+    "semgrep": ("semgrep, with `solprobe rules`", "uv tool install semgrep"),
+    "zizmor": ("workflows", "uv tool install zizmor"),
+    "necessist": ("necessist", "cargo install necessist --locked"),
     "gitleaks": ("secrets", "brew install gitleaks"),
     "osv-scanner": ("dependencies", "brew install osv-scanner"),
     "medusa": ("medusa, only with a medusa.json", "brew install medusa"),
@@ -84,10 +92,15 @@ def parse() -> argparse.Namespace:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="show which tools are installed")
 
+    commands.add_parser("rules", help="download the semgrep rules (CC BY-NC-SA 4.0, no commercial use)")
+
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("project", type=Path, help="folder that holds foundry.toml")
     common.add_argument("--budget", type=float, default=300, help="seconds each check may take (default 300)")
     common.add_argument("--allow-ffi", action="store_true", help="accept a project whose tests run shell commands")
+
+    common.add_argument("--fork-url", help="node to run the tests against; your tests decide what it is asked")
+    common.add_argument("--fork-block", type=int, help="block to use with --fork-url, so runs can be repeated")
 
     scan_cmd = commands.add_parser("scan", parents=[common], help="run the checks and write a report")
     scan_cmd.add_argument("--only", nargs="+", choices=CHECKS, metavar="CHECK", help=f"any of: {', '.join(CHECKS)}")
@@ -107,6 +120,10 @@ def main() -> int:
     try:
         if args.command == "doctor":
             return doctor()
+        if args.command == "rules":
+            scanners.fetch_rules()
+            print(f"{scanners.RULES}\nlicense: CC BY-NC-SA 4.0, no commercial use")
+            return 0
         return work(args)
     except CheckError as error:
         print(f"error: {error.note}", file=sys.stderr)
@@ -128,6 +145,10 @@ def work(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory(prefix="solprobe-") as folder:
         # Tools print resolved paths, and macOS puts the temporary folder behind a link.
         project = Project(root, Path(folder).resolve(), args.budget)
+        if args.fork_url:
+            project.fork["FOUNDRY_ETH_RPC_URL"] = args.fork_url
+        if args.fork_block:
+            project.fork["FOUNDRY_FORK_BLOCK_NUMBER"] = str(args.fork_block)
         if args.command == "verify":
             result = verify(project, args.proof, args.fix, args.budget)
             print(json.dumps(result, indent=2))

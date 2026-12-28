@@ -79,8 +79,10 @@ class Project:
         self.test = self.config["test"].rstrip("/") + "/"
         self.base = self.copy("base", root)
         self.focus: list[str] = []  # files to mutate; empty means all
+        self.fork: dict[str, str] = {}  # settings that point forge at a live chain
         self.units: list[Unit] = []
         self.functions: list[Function] = []
+        self.test_functions: list[Function] = []
         self._lines: dict[str, list[int]] = {}
         # History can outweigh the code many times, and every check copies this folder.
         shutil.rmtree(self.base / ".git", ignore_errors=True)
@@ -107,25 +109,27 @@ class Project:
             self.units.append(Unit({self.relative(name): ast for name, ast in sources.items()}))
         if not any(self.contracts()):
             raise CheckError("failed", f"no contracts found under {self.src}")
-        self._index()
+        self.functions = self._index()
+        self.test_functions = self._index(tests=True)
 
-    def _index(self) -> None:
-        seen = set()
-        for _, file, contract in self.contracts():
+    def _index(self, tests: bool = False) -> list[Function]:
+        seen, functions = set(), []
+        for _, file, contract in self.contracts(tests):
             for node in contract["nodes"]:
                 key = (file, node["src"])
                 if node["nodeType"] != "FunctionDefinition" or not node.get("implemented") or key in seen:
                     continue
                 seen.add(key)
                 start, end = self.lines(file, node)
-                self.functions.append(Function(
+                functions.append(Function(
                     contract["name"], node["name"] or node["kind"], file, start, end,
                     node["visibility"], node["stateMutability"],
                 ))
-        repeated = Counter((f.file, f.label) for f in self.functions)
-        for function in self.functions:
+        repeated = Counter((f.file, f.label) for f in functions)
+        for function in functions:
             if repeated[function.file, function.label] > 1:
                 function.name += f"@{function.start}"
+        return functions
 
     def is_test(self, file: str) -> bool:
         """Some projects keep their tests inside the source folder."""
@@ -158,7 +162,7 @@ class Project:
         return (self.base / file).read_bytes()[start:start + length].decode(errors="replace")
 
     def function_at(self, file: str, line: int) -> str:
-        for function in self.functions:
+        for function in self.functions + self.test_functions:
             if function.file == file and function.start <= line <= function.end:
                 return function.label
         return ""

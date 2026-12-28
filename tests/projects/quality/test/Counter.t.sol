@@ -4,6 +4,7 @@ pragma solidity ^0.8.20;
 import { Counter } from "../src/Counter.sol";
 
 interface Vm {
+    function envBytes(string calldata) external view returns (bytes memory);
     function expectRevert() external;
     function expectRevert(bytes calldata) external;
     function mockCall(address, bytes calldata, bytes calldata) external;
@@ -35,6 +36,13 @@ contract GoodTest is Base {
     function test_add_throughHelper() public {
         counter.add(2);
         _countIs(2);
+    }
+
+    /// Planted: adding zero changes nothing.
+    function test_add_extraStep() public {
+        counter.add(0);
+        counter.add(3);
+        assertEq(counter.count(), 3);
     }
 
     function test_add_limit() public {

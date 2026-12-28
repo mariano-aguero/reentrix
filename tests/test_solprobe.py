@@ -1,6 +1,8 @@
 """End to end: the tool runs on small projects with known problems and must report those, and only those."""
 
 import json
+import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -141,6 +143,70 @@ class Deep(unittest.TestCase):
             (prefix + "check_half(uint256)", "broken-property"),
             (prefix + "test_dirty()", "breaks-with-dirty-memory"),
         })
+
+
+class LiveChain(unittest.TestCase):
+    project = PROJECTS / "live"
+
+    def setUp(self):
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        self.node = subprocess.Popen(["anvil", "--chain-id", "4242", "--port", str(port)], stdout=subprocess.PIPE, text=True)
+        self.url = f"http://127.0.0.1:{port}"
+        for line in self.node.stdout:
+            if "Listening on" in line:
+                break
+
+    def tearDown(self):
+        self.node.kill()
+        self.node.communicate()
+
+    def test_suite_that_only_holds_locally(self):
+        _, report = scan(self.project, "--only", "suite", "fork", "--fork-url", self.url, "--fork-block", "0")
+        self.assertEqual(found(report, "forge test"), {("test/Chain.t.sol:ChainTest.test_id()", "fails-on-live-chain")})
+        self.assertNotIn(self.url, json.dumps(report))
+
+    def test_proof_against_the_live_chain(self):
+        proof = self.project / "proof/ChainProof.t.sol"
+        self.assertEqual(solprobe("verify", self.project, proof).returncode, 1)
+        self.assertEqual(solprobe("verify", self.project, proof, "--fork-url", self.url).returncode, 0)
+
+
+class Scanners(unittest.TestCase):
+    """Each of these needs a tool that is optional, so a machine without it skips the test."""
+
+    def scan_with(self, tool: str, project: Path, check: str) -> dict:
+        if not shutil.which(tool):
+            self.skipTest(f"{tool} is not installed")
+        report = scan(project, "--only", check)[1]
+        if report["checks"][0]["status"] == "missing":
+            self.skipTest(report["checks"][0]["note"])
+        self.assertEqual(report["checks"][0]["status"], "ran", report["checks"][0]["note"])
+        return report
+
+    def test_wake(self):
+        report = self.scan_with("wake", VAULT, "wake")
+        self.assertLessEqual({("Vault.withdraw", "reentrancy"), ("Vault.sweep", "erc20-unchecked-transfer")}, found(report, "wake"))
+
+    def test_semgrep(self):
+        report = self.scan_with("semgrep", VAULT, "semgrep")
+        self.assertIn(("Vault.setOwner", "open-authority-write"), found(report, "semgrep"))
+
+    def test_workflows(self):
+        report = self.scan_with("zizmor", PROJECTS / "quality", "workflows")
+        lines = {(f["file"], f["line"]) for f in report["findings"] if f["rule"] == "template-injection"}
+        self.assertEqual(lines, {(".github/workflows/deploy.yml", 9)})
+
+    def test_necessist(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # The planted invariant fails, and Necessist needs a suite that passes.
+            copy = Path(folder, "quality")
+            shutil.copytree(PROJECTS / "quality", copy)
+            contract = copy / "src/Counter.sol"
+            contract.write_text(contract.read_text().replace("count = 1000", "count = 14"))
+            report = self.scan_with("necessist", copy, "necessist")
+        self.assertIn(("GoodTest.test_add_extraStep", "unneeded-test-line"), found(report, "necessist"))
 
 
 class Safety(unittest.TestCase):

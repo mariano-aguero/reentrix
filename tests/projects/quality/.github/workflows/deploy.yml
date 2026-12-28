@@ -1,0 +1,9 @@
+# Planted: the title of an issue ends up inside a shell command.
+name: deploy
+on: issues
+permissions: {}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.event.issue.title }}"

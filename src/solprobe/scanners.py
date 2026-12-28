@@ -1,8 +1,10 @@
 """Adapters for scanners that report problems in the code, its secrets and its dependencies."""
 
 import json
+import os
 import re
 import shutil
+from pathlib import Path
 
 from .model import CheckRun, Finding
 from .project import Project
@@ -62,6 +64,89 @@ def slither(project: Project, budget: float) -> CheckRun:
                 "slither", row["check"], row["impact"].lower(), message, file, place["lines"][0],
             ))
     return CheckRun("slither", findings=findings, note=silenced(project, r"slither-disable"))
+
+
+def wake(project: Project, budget: float) -> CheckRun:
+    root = project.copy("wake")
+    remappings = run(["forge", "remappings"], root, 60).stdout.split()
+    skipped = [*project.config["libs"], project.test, project.config["script"], f"{project.src}test", "node_modules"]
+    (root / "wake.toml").write_text(
+        f"[compiler.solc]\nremappings = {json.dumps(remappings)}\nexclude_paths = {json.dumps(skipped)}\n"
+    )
+    output = run(["wake", "detect", "--export", "json", "all", project.src], root, budget)
+    text = " ".join((output.stdout + output.stderr).split())
+    report = root / ".wake/detections.json"
+    # Wake reports nothing, and no error, for files its compiler list does not cover.
+    if "unable to compile" in text or not report.exists():
+        at = max(text.find("The maximum supported"), text.find("Error:"), 0)
+        raise CheckError("failed", text[at:at + 300])
+    findings = []
+    for row in json.loads(report.read_text()):
+        where = row["detection"]["location"]
+        file = where["relative_path"]
+        if row["impact"] in ("high", "medium", "low") and project.is_source(file):
+            findings.append(Finding(
+                "wake", row["detector_name"], row["impact"], row["detection"]["message"], file, where["start_line"],
+            ))
+    return CheckRun("wake", findings=findings)
+
+
+RULES = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "solprobe/semgrep-smart-contracts"
+RULES_URL = "https://github.com/Decurity/semgrep-smart-contracts"
+RULES_COMMIT = "0c62bf6eff3807e931e1105dc8945bff60068803"
+
+
+def fetch_rules() -> None:
+    """Download the semgrep rules. They are not shipped here: their license forbids commercial use."""
+    RULES.mkdir(parents=True, exist_ok=True)
+    for args in (["init", "-q"], ["fetch", "-q", "--depth", "1", RULES_URL, RULES_COMMIT], ["checkout", "-q", RULES_COMMIT]):
+        done = run(["git", *args], RULES, 120)
+        if done.code != 0:
+            raise CheckError("failed", done.stderr.strip())
+
+
+def semgrep(project: Project, budget: float) -> CheckRun:
+    rules = RULES / "solidity/security"
+    if not rules.is_dir():
+        raise CheckError("missing", "run `solprobe rules` first")
+    cmd = ["semgrep", "scan", "--config", str(rules), "--json", "--quiet", "--metrics=off", "--disable-version-check"]
+    # Its default ignore list skips folders by name, so files are passed one by one.
+    files = sorted({function.file for function in project.functions})
+    report = run([*cmd, "--no-git-ignore", *files], project.copy("semgrep"), budget).json()
+    findings = []
+    for row in report["results"]:
+        if row["check_id"].endswith(".missing-assignment"):  # flags every variable declaration
+            continue
+        about = row["extra"]["metadata"]
+        severity = str(about.get("impact") or "info").lower()
+        if severity == "high" and about.get("confidence") == "LOW":
+            severity = "medium"
+        message = " ".join(row["extra"]["message"].split())
+        findings.append(Finding(
+            "semgrep", row["check_id"].split(".")[-1], severity, message, row["path"], row["start"]["line"],
+        ))
+    missed = len(files) - len(report["paths"]["scanned"])
+    return CheckRun("semgrep", "inconclusive" if missed else "ran", f"{missed} files not read" if missed else "", findings)
+
+
+def workflows(project: Project, budget: float) -> CheckRun:
+    """GitHub Actions hold deploy keys and tokens, and are rarely part of a contract review."""
+    if not (project.root / ".github").is_dir():
+        return CheckRun("workflows", "skipped", "no .github folder")
+    output = run(["zizmor", "--format", "json", "--offline", ".github"], project.root, budget)
+    if "no inputs collected" in output.stderr:
+        return CheckRun("workflows", "skipped", "no GitHub Actions in .github")
+    findings: dict[tuple, Finding] = {}
+    for row in output.json():
+        severity = row["determinations"]["severity"].lower()
+        if row["ignored"] or severity not in ("high", "medium", "low"):
+            continue
+        # The primary location is the problem itself; the others give context.
+        place = next((p for p in row["locations"] if p["symbolic"]["kind"] == "Primary"), row["locations"][0])
+        file = place["symbolic"]["key"]["Local"]["verbatim_path"]
+        line = place["concrete"]["location"]["start_point"]["row"] + 1
+        findings[row["ident"], file, line] = Finding("zizmor", row["ident"], severity, row["desc"], file, line)
+    return CheckRun("workflows", findings=list(findings.values()), note="runs without network access")
 
 
 def secrets(project: Project, budget: float) -> CheckRun:
