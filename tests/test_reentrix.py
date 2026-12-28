@@ -209,6 +209,48 @@ class Scanners(unittest.TestCase):
         self.assertIn(("GoodTest.test_add_extraStep", "unneeded-test-line"), found(report, "necessist"))
 
 
+class Hardhat(unittest.TestCase):
+    """The vault example, laid out as a Hardhat project."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.project = Path(folder.name, "vault")
+        (self.project / "contracts").mkdir(parents=True)
+        shutil.copy(VAULT / "src/Vault.sol", self.project / "contracts")
+        (self.project / "package.json").write_text("{}")
+        (self.project / "node_modules/tool").mkdir(parents=True)
+        (self.project / "node_modules/tool/index.js").write_text("")
+        (self.project / "hardhat.config.ts").write_text(
+            'export default { solidity: { version: "0.8.28", settings: { optimizer: { enabled: true } } } };\n'
+        )
+
+    def files(self) -> set[Path]:
+        return {path for path in self.project.rglob("*") if ".reentrix" not in path.parts}
+
+    def test_finds_every_planted_bug(self):
+        before = self.files()
+        code, report = scan(self.project, "--only", "lint", "slither", "access", "suite", "mutation")
+        self.assertEqual(code, 0)
+        self.assertLessEqual(Vault.expected, {(f["function"], f["rule"]) for f in report["findings"]})
+        checks = {c["name"]: c["status"] for c in report["checks"]}
+        self.assertEqual((checks["suite"], checks["mutation"]), ("skipped", "skipped"))
+        self.assertEqual(self.files(), before)
+
+    def test_proof_and_fix(self):
+        proof, fix = self.project.parent / "VaultPoC.t.sol", self.project.parent / "fix.patch"
+        proof.write_text((VAULT / "poc/VaultPoC.t.sol").read_text().replace("../src/", "../contracts/"))
+        fix.write_text((VAULT / "fix.patch").read_text().replace("/src/", "/contracts/"))
+        done = reentrix("verify", self.project, proof, "--fix", fix)
+        self.assertEqual(json.loads(done.stdout)["fix"], "holds", done.stdout + done.stderr)
+
+    def test_missing_dependencies_are_an_error(self):
+        shutil.rmtree(self.project / "node_modules")
+        done = reentrix("scan", self.project)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("node_modules is missing", done.stderr)
+
+
 class Setup(unittest.TestCase):
     def setup_with(self, *flags: str, exit_code: int = 0) -> tuple[subprocess.CompletedProcess, list[str]]:
         """Run setup on a machine whose only installer is a fake uv that writes down its calls."""

@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import quality, report, scanners
+from . import hardhat, quality, report, scanners
 from .access import access
 from .model import SEVERITIES, CheckRun
 from .project import Project
@@ -33,9 +33,12 @@ QUICK = {
 # Each of these uses every core, so they run one at a time.
 DEEP = {"mutation": quality.mutation, "fuzz": quality.fuzz, "medusa": quality.medusa, "necessist": quality.necessist}
 CHECKS = {**QUICK, **DEEP}
+NEED_TESTS = {"suite", "smells", "coverage", "brutalize", "symbolic", "fork", "mutation", "fuzz", "necessist"}
 
 
 def execute(name: str, project: Project, budget: float) -> CheckRun:
+    if name in NEED_TESTS and project.only_js_tests:
+        return CheckRun(name, "skipped", "needs tests in Solidity, and this Hardhat project has none")
     started = time.monotonic()
     try:
         result = CHECKS[name](project, budget)
@@ -62,7 +65,7 @@ def scan(project: Project, names: list[str], budget: float) -> list[CheckRun]:
 
 
 def parse() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="reentrix", description="Security checks for Foundry projects.")
+    parser = argparse.ArgumentParser(prog="reentrix", description="Security checks for Foundry and Hardhat projects.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="show which tools are installed")
     setup_cmd = commands.add_parser("setup", help="install the optional tools that are missing")
@@ -71,7 +74,7 @@ def parse() -> argparse.Namespace:
     commands.add_parser("rules", help="download the semgrep rules (CC BY-NC-SA 4.0, no commercial use)")
 
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("project", type=Path, help="folder that holds foundry.toml")
+    common.add_argument("project", type=Path, help="folder that holds foundry.toml or hardhat.config")
     common.add_argument("--budget", type=float, default=300, help="seconds each check may take (default 300)")
     common.add_argument("--allow-ffi", action="store_true", help="accept a project whose tests run shell commands")
 
@@ -110,8 +113,8 @@ def main() -> int:
 
 def work(args: argparse.Namespace) -> int:
     root = args.project.resolve()
-    if not (root / "foundry.toml").exists():
-        raise CheckError("failed", f"{root} has no foundry.toml")
+    if not (root / "foundry.toml").exists() and not hardhat.config_file(root):
+        raise CheckError("failed", f"{root} has no foundry.toml or hardhat.config file")
     out = (args.out or root / ".reentrix") if args.command == "scan" else None
     if out:
         try:

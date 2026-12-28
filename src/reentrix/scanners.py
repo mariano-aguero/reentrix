@@ -48,7 +48,8 @@ def slither(project: Project, budget: float) -> CheckRun:
     built = run(["forge", "build", "--build-info", "--skip", "test", "script", "*/test/**", "*/mocks/**"], root, budget)
     if built.code != 0:
         raise CheckError("failed", built.stderr.strip()[-400:])
-    cmd = ["slither", ".", "--ignore-compile", "--json", "-", "--exclude-informational", "--exclude-optimization", "--exclude-dependencies"]
+    cmd = ["slither", ".", "--compile-force-framework", "foundry", "--ignore-compile", "--foundry-out-directory", project.config["out"]]
+    cmd += ["--json", "-", "--exclude-informational", "--exclude-optimization", "--exclude-dependencies"]
     report = run(cmd, root, budget).json()
     if not report["success"]:
         raise CheckError("failed", str(report["error"])[-400:])
@@ -69,9 +70,18 @@ def slither(project: Project, budget: float) -> CheckRun:
 def wake(project: Project, budget: float) -> CheckRun:
     root = project.copy("wake")
     remappings = run(["forge", "remappings"], root, 60).stdout.split()
-    skipped = [*project.config["libs"], project.test, project.config["script"], f"{project.src}test", "node_modules"]
+    # Wake compiles every Solidity file it can see, not only the contracts.
+    own = Path(project.src).parts[0]
+    others = [folder.name for folder in root.iterdir() if folder.is_dir() and folder.name != own]
+    skipped = [*others, *project.config["libs"], project.test, project.config["script"], f"{project.src}test"]
+    solc = project.config.get("solc") or ""
+    pinned = f"target_version = {json.dumps(solc)}\n" if re.fullmatch(r"\d+\.\d+\.\d+", solc) else ""
+    # Some contracts only compile with the optimizer on.
+    optimizer = json.dumps(bool(project.config.get("optimizer")))
+    via_ir = json.dumps(bool(project.config.get("via_ir")))
     (root / "wake.toml").write_text(
-        f"[compiler.solc]\nremappings = {json.dumps(remappings)}\nexclude_paths = {json.dumps(skipped)}\n"
+        f"[compiler.solc]\n{pinned}remappings = {json.dumps(remappings)}\nexclude_paths = {json.dumps(skipped)}\nvia_IR = {via_ir}\n"
+        f"[compiler.solc.optimizer]\nenabled = {optimizer}\nruns = {project.config.get('optimizer_runs') or 200}\n"
     )
     output = run(["wake", "detect", "--export", "json", "all", project.src], root, budget)
     text = " ".join((output.stdout + output.stderr).split())
@@ -172,13 +182,19 @@ def dependencies(project: Project, budget: float) -> CheckRun:
     if output.code == 128:
         return CheckRun("dependencies", "skipped", "no lockfile outside the dependency folders")
     findings = []
+    build_only = 0
     for result in output.json()["results"]:
         file = project.relative(result["source"]["path"])
         for entry in result["packages"]:
             package = entry["package"]
+            # Hardhat itself pulls in hundreds of packages. Those without Solidity never reach the chain.
+            if project.hardhat and not any((project.base / "node_modules" / package["name"]).rglob("*.sol")):
+                build_only += len(entry.get("groups", []))
+                continue
             for group in entry.get("groups", []):
                 score = float(group.get("max_severity") or 0)
                 severity = "high" if score >= 7 else "medium" if score >= 4 else "low"
                 message = f"{package['name']} {package['version']} (CVSS {score or 'not given'})"
                 findings.append(Finding("osv-scanner", group["ids"][0], severity, message, file))
-    return CheckRun("dependencies", findings=findings)
+    note = f"{build_only} more in packages without Solidity, which only affect the build; run osv-scanner to see them" if build_only else ""
+    return CheckRun("dependencies", findings=findings, note=note)

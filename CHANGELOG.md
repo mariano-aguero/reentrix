@@ -1,0 +1,19 @@
+# Changelog
+
+Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor bump can change behavior.
+
+## Unreleased
+
+## 0.3.0
+
+- Hardhat projects. forge compiles a temporary copy, and the checks that read the contracts run as usual. Checks that need tests in Solidity are shown as `skipped` when the project has none.
+- Slither works on Foundry projects that change the `out` folder or also have a Hardhat config.
+- Wake uses the compiler version and the optimizer settings of the project, and no longer compiles folders that are not contracts.
+
+## 0.2.0
+
+- `reentrix setup` lists the optional tools that are missing and installs them after asking.
+
+## 0.1.0
+
+- First version: scanners, access control, test quality, mutation, fuzzing, `verify` for proofs and fixes, and the review skill.

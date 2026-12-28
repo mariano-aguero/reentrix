@@ -1,6 +1,6 @@
 # reentrix
 
-Security checks for Foundry projects. One command runs the scanners, checks who can call what, measures the test suite and joins the results per function.
+Security checks for Solidity projects built with Foundry or Hardhat. One command runs the scanners, checks who can call what, measures the test suite and joins the results per function.
 
 ```
 reentrix scan path/to/project
@@ -81,6 +81,16 @@ This downloads them at a fixed commit to `~/.cache/reentrix`. Without them, the 
 
 `smells` and `mutation` matter most for generated test suites, which often reach every line and assert little.
 
+## Hardhat projects
+
+Install the dependencies of the project first, then scan it like any other. Foundry has to be installed, because reentrix compiles with `forge` in a temporary copy. Your project and its Hardhat config are not changed.
+
+- Checks that read the contracts work: `slither`, `wake`, `semgrep`, `access`, `secrets`, `dependencies` and `workflows`. `lint` does too, from Solidity 0.8 on.
+- `verify` works, with the proof written as a Solidity test.
+- Checks that run or read the tests need tests in Solidity (`.t.sol`). Tests in JavaScript or TypeScript are not run, so those checks are shown as `skipped`.
+- The Hardhat config is read as text and never run. reentrix takes the sources folder, the compiler version, the optimizer and `viaIR` from it. If yours computes them, add a `foundry.toml`, which is always used first.
+- `dependencies` lists the vulnerable packages that contain Solidity, and only counts the rest.
+
 ## The report
 
 `.reentrix/report.md` for people and `.reentrix/report.json` for scripts. Findings that several tools raise about one function are joined. A table lists every function that can change state, with its caller check, tested lines, unnoticed changes and findings.
@@ -119,7 +129,7 @@ A fix that `holds` stopped that one test. It can still leave another way in.
 - Necessist needs a suite that passes, and a `Vm` interface that declares `envBytes`, which forge-std has. Version 4.1.0 asks for Rust 1.96; 3.3.1 builds with 1.92.
 - Some unnoticed changes are harmless, such as `++i` turned into `i++`. Read them before writing a test.
 - Overloads of one function are told apart by line, as in `transfer@42`.
-- Hardhat projects are not supported.
+- In a Hardhat project, the tests in JavaScript or TypeScript are not measured.
 
 ## Untrusted projects
 
@@ -128,6 +138,10 @@ Building and testing a project runs its code. Checks run on temporary copies, an
 ## The review skill
 
 `skills/reentrix/SKILL.md` describes a review that starts from the report and only counts a bug when `verify` confirms it. The command line tool uses no model.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as [SECURITY.md](SECURITY.md) says. Changes are listed in the [changelog](CHANGELOG.md).
 
 ## License
 

@@ -20,6 +20,7 @@ def verify(project: Project, proof: Path, fix: Path | None, budget: float) -> di
     suite_before = _tests(root, budget, project.fork, "--no-match-path", target)
     sizes_before = _oversized(project, root, budget)
     if (root / target).resolve() != proof.resolve():
+        (root / target).parent.mkdir(exist_ok=True)
         shutil.copy(proof, root / target)
     before = _tests(root, budget, project.fork, "--match-path", target)
     reasons = [f"{name}: {result['status']} {result.get('reason') or ''}".strip() for name, result in before.items() if result["status"] != "Success"]

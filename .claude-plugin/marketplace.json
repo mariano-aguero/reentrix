@@ -1,12 +1,12 @@
 {
   "name": "reentrix",
-  "description": "Security review of Foundry projects",
+  "description": "Security review of Foundry and Hardhat projects",
   "owner": { "name": "Mariano Aguero", "url": "https://github.com/mariano-aguero" },
   "plugins": [
     {
       "name": "reentrix",
       "source": "./",
-      "description": "Scan a Foundry project, review what the scan cannot see, and settle each bug and fix with a test"
+      "description": "Scan a Foundry or Hardhat project, review what the scan cannot see, and settle each bug and fix with a test"
     }
   ]
 }

@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 
+from . import hardhat
 from .shell import CheckError, run
 
 
@@ -74,10 +75,13 @@ class Project:
     def __init__(self, root: Path, work: Path, timeout: float):
         self.root = root
         self.work = work
-        self.config = run(["forge", "config", "--json"], root, 60).json()
+        self.base = self.copy("base", root)
+        self.hardhat = hardhat.config_file(root)
+        if self.hardhat:
+            hardhat.prepare(self.base, self.hardhat)
+        self.config = run(["forge", "config", "--json"], self.base, 60).json()
         self.src = self.config["src"].rstrip("/") + "/"
         self.test = self.config["test"].rstrip("/") + "/"
-        self.base = self.copy("base", root)
         self.focus: list[str] = []  # files to mutate; empty means all
         self.fork: dict[str, str] = {}  # settings that point forge at a live chain
         self.units: list[Unit] = []
@@ -130,6 +134,10 @@ class Project:
             if repeated[function.file, function.label] > 1:
                 function.name += f"@{function.start}"
         return functions
+
+    @property
+    def only_js_tests(self) -> bool:
+        return bool(self.hardhat) and not any(f.file.endswith(".t.sol") for f in self.test_functions)
 
     def is_test(self, file: str) -> bool:
         """Some projects keep their tests inside the source folder."""
