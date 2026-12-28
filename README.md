@@ -143,9 +143,14 @@ A fix that `holds` stopped that one test. It can still leave another way in.
 
 ## How much it finds
 
-Little by itself. On 5 public audits picked at random, the automatic checks found **0 of the 15** known high severity bugs and printed 1,111 findings. Those bugs were mistakes in the logic of each protocol, and scanners look for known patterns. The review skill was not measured.
+| | Known high severity bugs | Found |
+|---|---|---|
+| Scan alone, 5 public audits | 15 | **0** |
+| Review skill, 3 small projects, one of them also in the row above | 6 | **6** |
 
-Use the scan to clear known patterns and to choose where to read first, never as proof that a project is safe. The rules, each bug and the script are in [benchmark](https://github.com/mariano-aguero/reentrix/blob/main/benchmark/README.md).
+The scan printed 1,111 findings on those 5 audits and none was a known bug. They were mistakes in the logic of each protocol, and scanners look for known patterns. Use it to clear those patterns and to choose where to read first, never as proof that a project is safe.
+
+The review did better, but do not read it as 100%: the projects are few and small, the model recognised one of them, and a fourth review was stopped by the safety filter of the model. The rules, each bug, the limits and the script are in [benchmark](https://github.com/mariano-aguero/reentrix/blob/main/benchmark/README.md).
 
 ## Limits
 

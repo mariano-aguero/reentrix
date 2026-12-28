@@ -4,7 +4,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor b
 
 ## Unreleased
 
-- Benchmark on 5 public audits, with its script and results.
+- Benchmark of the scan and of the review skill on public audits, with the script and the results.
 
 ## 0.4.1
 

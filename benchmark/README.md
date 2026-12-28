@@ -1,6 +1,8 @@
 # Benchmark
 
-How many real, high severity bugs do the automatic checks find by themselves? On this sample, none.
+How many known, high severity bugs does reentrix find? The scan alone found none of 15. The review skill was run on 4 small projects with 7 known bugs. It found the 6 in the projects it finished, with the limits described [below](#the-review-skill).
+
+## The scan
 
 | | |
 |---|---|
@@ -13,7 +15,7 @@ How many real, high severity bugs do the automatic checks find by themselves? On
 
 Measured on 2026-12-28 with reentrix 0.4.1. The 5 projects compiled and the 5 checks ran on all of them.
 
-## Rules
+### Rules
 
 They were written before the first run, and no check was changed during it.
 
@@ -24,7 +26,7 @@ They were written before the first run, and no check was changed during it.
 
 The script lists the findings near each bug. Deciding whether the cause is the same was done by hand, by the maintainers of this tool.
 
-## Results
+### Results
 
 | Audit | Bug | Cause | Result |
 |---|---|---|---|
@@ -44,14 +46,36 @@ The script lists the findings near each bug. Deciding whether the cause is the s
 | | H-07 | Liquidation does not check who the bidder is | Other cause |
 | | H-08 | Account looked up by `msg.sender`, which can be the bot | Other cause |
 
-## Reading it
+### Reading it
 
 - These bugs are about what the protocol meant to do. The scanners look for known patterns, so a report with no serious findings says little about this kind of bug.
 - Five audits are a small sample. It shows that the rate is low, not its exact value.
 - The bugs come from audit contests, where obvious patterns are often fixed or listed as known beforehand. That makes the sample harder than average code.
-- The review skill was not measured.
 
-## Run it
+## The review skill
+
+A coding agent followed the published skill on a clean copy of each project: no audit report, no git history, no network, and no hint about known bugs. One run per project, with Claude Opus 5.6 and reentrix 0.4.1, on 2026-12-28.
+
+| Audit | Known bugs | Scan | Review | Time | Tokens |
+|---|---|---|---|---|---|
+| 2024-12-secondswap (pilot) | 3 | 0 | 3 | 13 min | 104,000 |
+| 2026-01-tempo-mpp-streams | 1 | 0 | 1 | 11 min | 84,000 |
+| 2026-01-tempo-stablecoin-dex | 2 | 0 | 2 | 6 min | 59,000 |
+| 2026-01-tempo-feeamm | 1 | not measured | **stopped** | | |
+
+A bug counts when the review names the same function and cause as the report. In the 3 projects that finished, each of those bugs had a test that `reentrix verify` confirmed, and the maintainers ran those tests again.
+
+This does not show that the review finds every bug:
+
+- **The model may remember.** It recognised the pilot and recalled a report with something close to H-01 and H-02. In `mpp-streams` it knew the general design, which touches the bug it found, but recalled no report. In `stablecoin-dex` it recalled nothing.
+- **The sample changed.** After the pilot, the next audits of the first sample were replaced by the 3 newest ones, to make recall less likely. That was decided before looking at their bugs.
+- **The projects are small.** The three from 2026 have one main contract of 290 to 480 lines, and their bugs are mostly a missing check.
+- **One review was stopped** by the safety filter of the model, before any result. It was not tried again and counts as not measured. It can happen to you too, and then the project is not reviewed, not clean.
+- One run each. Another run can give another result.
+
+The reviews also reported bugs that are not in EVMbench: 4 rated medium in the pilot, and 7 and 3 in the other two. Each has a test that `verify` confirmed, but nobody outside has judged whether they are real problems or accepted behavior.
+
+## Run the scan yourself
 
 It downloads and compiles other people's code. Install scripts are not run, but use a container if in doubt. The semgrep rules do not allow commercial use.
 
