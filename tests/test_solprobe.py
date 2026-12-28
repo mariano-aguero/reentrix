@@ -85,6 +85,19 @@ class Verify(unittest.TestCase):
         self.assertEqual((code, result["proof"]), (1, "not confirmed"))
 
 
+    def test_proofs_that_prove_nothing_are_not_confirmed(self):
+        for body in ("", "vm.skip(true);"):
+            with self.subTest(body=body), tempfile.TemporaryDirectory() as folder:
+                proof = Path(folder, "Empty.t.sol")
+                proof.write_text(
+                    "pragma solidity ^0.8.20; interface Vm { function skip(bool) external; }"
+                    "contract Empty { Vm vm = Vm(0x7109709ECfa91a80626fF3989D68f67F5b1DD12D);"
+                    "function test_nothing() public { %s } }" % body
+                )
+                code, result = self.verify(VAULT, proof)
+                self.assertEqual((code, result["proof"]), (1, "not confirmed"))
+
+
 class Access(unittest.TestCase):
     def test_reports_open_functions_and_no_guarded_one(self):
         _, report = scan(PROJECTS / "access", "--only", "access")
@@ -94,6 +107,7 @@ class Access(unittest.TestCase):
             ("Open.openTakeOwnership", "open-authority-write"),
             ("OpenNamespaced.openSetAdmin", "open-authority-write"),
             ("OpenNamespaced.openInitialize", "open-initializer"),
+            ("OpenAfterBalance.openSetToken", "inconsistent-guard"),
             ("LostGuard.transferOwnership", "inconsistent-guard"),
         })
 
@@ -117,6 +131,16 @@ class Quality(unittest.TestCase):
         # Mutation means nothing on a failing suite, and an incomplete scan must not exit 0.
         self.assertEqual({c["name"]: c["status"] for c in report["checks"]}["mutation"], "inconclusive")
         self.assertEqual(code, 3)
+
+
+class Deep(unittest.TestCase):
+    def test_symbolic_and_dirty_memory(self):
+        _, report = scan(PROJECTS / "deep", "--only", "symbolic", "brutalize")
+        prefix = "test/Deep.t.sol:DeepTest."
+        self.assertEqual(found(report, "forge test"), {
+            (prefix + "check_half(uint256)", "broken-property"),
+            (prefix + "test_dirty()", "breaks-with-dirty-memory"),
+        })
 
 
 class Safety(unittest.TestCase):

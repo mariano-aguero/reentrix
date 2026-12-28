@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import sys
 from bisect import bisect_right
+from collections import Counter
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
@@ -81,6 +82,8 @@ class Project:
         self.units: list[Unit] = []
         self.functions: list[Function] = []
         self._lines: dict[str, list[int]] = {}
+        # History can outweigh the code many times, and every check copies this folder.
+        shutil.rmtree(self.base / ".git", ignore_errors=True)
         self._build(timeout)
 
     def copy(self, name: str, source: Path | None = None) -> Path:
@@ -119,6 +122,10 @@ class Project:
                     contract["name"], node["name"] or node["kind"], file, start, end,
                     node["visibility"], node["stateMutability"],
                 ))
+        repeated = Counter((f.file, f.label) for f in self.functions)
+        for function in self.functions:
+            if repeated[function.file, function.label] > 1:
+                function.name += f"@{function.start}"
 
     def is_test(self, file: str) -> bool:
         """Some projects keep their tests inside the source folder."""

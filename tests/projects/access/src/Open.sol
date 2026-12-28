@@ -64,6 +64,25 @@ contract OpenNamespaced {
     }
 }
 
+interface IToken {
+    function balanceOf(address account) external view returns (uint256);
+}
+
+contract OpenAfterBalance is Ownable {
+    IToken public token;
+    uint256 public seen;
+
+    function setToken(IToken next) external onlyOwner {
+        token = next;
+    }
+
+    // Reading the caller's balance authorizes nobody.
+    function openSetToken(IToken next) external {
+        seen = next.balanceOf(msg.sender);
+        token = next;
+    }
+}
+
 contract LostGuard is Ownable {
     // The override drops the modifier of the parent.
     function transferOwnership(address next) public override {

@@ -1,5 +1,6 @@
 """Checks on the test suite: does it pass, what does it reach, and would it notice a bug."""
 
+import os
 import re
 import time
 
@@ -152,6 +153,9 @@ def mutation(project: Project, budget: float) -> CheckRun:
     # Smallest first: a file that does not finish yields nothing, so the short ones go before it.
     files = sorted(files, key=lambda file: (project.base / file).stat().st_size)
     root = project.copy("mutation")
+    # Every job compiles and tests in parallel on its own, so one per core would swamp the machine.
+    jobs = str(max((os.cpu_count() or 2) // 4, 1))
+    cmd = ["forge", "test", "--json", "--fuzz-runs", "64", "--mutation-jobs", jobs]
     deadline = time.monotonic() + budget
     totals = dict.fromkeys(("total", "killed", "survived", "invalid", "timed_out"), 0)
     survivors, unfinished = [], []
@@ -161,7 +165,7 @@ def mutation(project: Project, budget: float) -> CheckRun:
             unfinished.append(file)
             continue
         try:
-            report = run(["forge", "test", "--mutate", file, "--json", "--fuzz-runs", "64"], root, left).json()
+            report = run([*cmd, "--mutate", file], root, left, {"FOUNDRY_INVARIANT_RUNS": "16"}).json()
         except CheckError as error:
             if error.status != "timeout":
                 raise

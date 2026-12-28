@@ -1,12 +1,21 @@
 """Adapters for scanners that report problems in the code, its secrets and its dependencies."""
 
 import json
+import re
+import shutil
 
 from .model import CheckRun, Finding
 from .project import Project
 from .shell import CheckError, run
 
 DEPENDENCY_DIRS = ("lib", "node_modules", "out", "cache")
+
+
+def silenced(project: Project, marker: str) -> str:
+    """Comments that hide results. A reader should know they exist."""
+    sources = {function.file for function in project.functions}
+    count = sum(len(re.findall(marker, (project.base / file).read_text(errors="replace"))) for file in sources)
+    return f"{count} comments in the code hide results of this tool" if count else ""
 
 
 def lint(project: Project, budget: float) -> CheckRun:
@@ -26,12 +35,18 @@ def lint(project: Project, budget: float) -> CheckRun:
                 findings.append(Finding(
                     "forge lint", row["code"]["code"], severity, row["message"], file, span["line_start"],
                 ))
-    return CheckRun("lint", findings=findings)
+    return CheckRun("lint", findings=findings, note=silenced(project, r"forge-lint:\s*disable"))
 
 
 def slither(project: Project, budget: float) -> CheckRun:
     root = project.copy("slither")
-    cmd = ["slither", ".", "--json", "-", "--exclude-informational", "--exclude-optimization", "--exclude-dependencies"]
+    for folder in (project.config["out"], project.config["cache_path"]):
+        shutil.rmtree(root / folder, ignore_errors=True)
+    # Slither would also analyze tests kept inside the source folder, which can take minutes.
+    built = run(["forge", "build", "--build-info", "--skip", "test", "script", "*/test/**", "*/mocks/**"], root, budget)
+    if built.code != 0:
+        raise CheckError("failed", built.stderr.strip()[-400:])
+    cmd = ["slither", ".", "--ignore-compile", "--json", "-", "--exclude-informational", "--exclude-optimization", "--exclude-dependencies"]
     report = run(cmd, root, budget).json()
     if not report["success"]:
         raise CheckError("failed", str(report["error"])[-400:])
@@ -46,7 +61,7 @@ def slither(project: Project, budget: float) -> CheckRun:
             findings.append(Finding(
                 "slither", row["check"], row["impact"].lower(), message, file, place["lines"][0],
             ))
-    return CheckRun("slither", findings=findings)
+    return CheckRun("slither", findings=findings, note=silenced(project, r"slither-disable"))
 
 
 def secrets(project: Project, budget: float) -> CheckRun:

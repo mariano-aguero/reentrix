@@ -26,6 +26,8 @@ contract Thief {
 }
 
 contract FalseToken {
+    uint256 public moved;
+
     function transfer(address, uint256) external pure returns (bool) {
         return false;
     }
@@ -52,6 +54,8 @@ contract VaultPoC {
     }
 
     function test_poc_failedSweepLooksPaid() public {
-        vault.sweep(address(new FalseToken()), 1);
+        FalseToken token = new FalseToken();
+        vault.sweep(address(token), 1);
+        require(token.moved() == 0, "tokens moved");
     }
 }

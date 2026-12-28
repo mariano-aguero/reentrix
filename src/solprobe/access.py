@@ -106,8 +106,7 @@ class Analyzer:
         target = self.resolve(callee)
         if target and target["nodeType"] == "FunctionDefinition" and target.get("implemented") and not is_external(callee):
             facts.merge(self.facts(target, self.bind(target, node["arguments"], scope)))
-        elif is_external(callee) and " view" in callee["typeDescriptions"].get("typeString", ""):
-            # `acl.requireAdmin(msg.sender)`: the other contract does the check.
+        elif delegates_check(callee):
             if any(self.is_caller(arg, scope) for arg in node["arguments"]):
                 facts.checks = facts.privileged = True
 
@@ -233,6 +232,12 @@ def is_external(callee: dict) -> bool:
     return " external" in callee.get("typeDescriptions", {}).get("typeString", "")
 
 
+def delegates_check(callee: dict) -> bool:
+    """`acl.requireAdmin(msg.sender)` or `acl.canCall(msg.sender)`, but not `token.balanceOf(msg.sender)`."""
+    kind = callee.get("typeDescriptions", {}).get("typeString", "")
+    return is_external(callee) and " view" in kind and ("returns" not in kind or kind.endswith("returns (bool)"))
+
+
 def decides_access(declaration: dict) -> bool:
     """An address, or a set of addresses. Records such as `ownerOf[id]` are created by anyone."""
     kind = declaration["typeDescriptions"]["typeString"]
@@ -259,7 +264,7 @@ def access(project: Project, _budget: float) -> CheckRun:
             for variable in facts.writes & (trusted | guarded):
                 rule, severity, message = verdict(unit.nodes[variable], variable in trusted, variable in facts.tested, facts)
                 key = (file, node["src"], unit.nodes[variable]["name"])
-                where = f"{contract['name']}.{node['name'] or node['kind']}"
+                where = project.function_at(file, line) or f"{contract['name']}.{node['name'] or node['kind']}"
                 findings[key] = Finding("solprobe", rule, severity, message, file, line, where)
     return CheckRun("access", findings=list(findings.values()), data={"unchecked": sorted(unchecked - {""})})
 
