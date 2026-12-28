@@ -115,7 +115,7 @@ Install the dependencies of the project first, then scan it like any other. Foun
 
 ## The report
 
-`.reentrix/report.md` for people and `.reentrix/report.json` for scripts. Findings that several tools raise about one function are joined. A table lists every function that can change state, with its caller check, tested lines, unnoticed changes and findings.
+`.reentrix/report.md` for people and `.reentrix/report.json` for scripts. Findings that several tools raise about one function are joined. In `report.md`, those below high severity share one row per rule. A table lists every function that can change state, with its caller check, tested lines, unnoticed changes and findings.
 
 Options for `scan`:
 
@@ -145,10 +145,10 @@ A fix that `holds` stopped that one test. It can still leave another way in.
 
 | | Known high severity bugs | Found |
 |---|---|---|
-| Scan alone, 5 public audits | 15 | **0** |
-| Review skill, 3 small projects, one of them also in the row above | 6 | **6** |
+| Scan alone, 15 public audits | 38 | **3** |
+| Review skill, 3 small projects, two of them also in the row above | 6 | **6** |
 
-The scan printed 1,111 findings on those 5 audits and none was a known bug. They were mistakes in the logic of each protocol, and scanners look for known patterns. Use it to clear those patterns and to choose where to read first, never as proof that a project is safe.
+Most of the bugs the scan missed were mistakes in the logic of each protocol, and scanners look for known patterns. Use it to clear those patterns and to choose where to read first, never as proof that a project is safe.
 
 The review did better, but do not read it as 100%: the projects are few and small, the model recognised one of them, and a fourth review was stopped by the safety filter of the model. The rules, each bug, the limits and the script are in [benchmark](https://github.com/mariano-aguero/reentrix/blob/main/benchmark/README.md).
 

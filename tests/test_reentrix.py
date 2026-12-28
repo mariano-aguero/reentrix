@@ -9,6 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from reentrix.model import Finding
+from reentrix.report import group, markdown
+
 ROOT = Path(__file__).parent.parent
 VAULT = ROOT / "examples/vault"
 PROJECTS = ROOT / "tests/projects"
@@ -36,6 +39,15 @@ def patched_vault(folder: str, patch: Path) -> Path:
     subprocess.run(["cp", "-R", str(VAULT), str(copy)], check=True)
     subprocess.run(["patch", "-p1", "-s", "-i", str(patch)], cwd=copy, check=True)
     return copy
+
+
+class Report(unittest.TestCase):
+    def test_low_findings_of_one_rule_share_a_row(self):
+        findings = [Finding("slither", "timestamp", "low", "", "src/A.sol", line, f"A.f{line}") for line in (1, 2)]
+        findings += [Finding("wake", "reentrancy", "high", "", "src/A.sol", line, f"A.f{line}") for line in (1, 2)]
+        text = markdown({"project": "a", "checks": [], "findings": group(findings), "functions": [], "survivors": []})
+        self.assertIn("| timestamp | 2 | A.f1 (src/A.sol:1)<br>A.f2 (src/A.sol:2) |", text)
+        self.assertEqual(text.count("| reentrancy | 1 |"), 2)
 
 
 class Vault(unittest.TestCase):

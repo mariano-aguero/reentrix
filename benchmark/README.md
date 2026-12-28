@@ -1,32 +1,42 @@
 # Benchmark
 
-How many known, high severity bugs does reentrix find? The scan alone found none of 15. The review skill was run on 4 small projects with 7 known bugs. It found the 6 in the projects it finished, with the limits described [below](#the-review-skill).
+How many known, high severity bugs does reentrix find? The scan alone found 3 of 38 in 15 public audits. The review skill was run on 4 small projects with 7 known bugs. It found the 6 in the projects it finished, with the limits described [below](#the-review-skill).
 
 ## The scan
 
-| | |
-|---|---|
-| Audits | 5 |
-| Known high severity bugs | 15 |
-| Found | **0** |
-| A finding on the same function, about something else | 13 |
-| Nothing on the function | 2 |
-| Findings to read in total | 1,111 (145 high, 404 medium, 541 low, 21 info) |
+| Set | Audits | Known bugs | Found | Rows in the report, 0.4.1 | Rows, 0.5.0 |
+|---|---|---|---|---|---|
+| First | 5 | 15 | **0** | 1,111 | 232 |
+| Second | 5 | 7 | **2** | 451 | 132 |
+| Third | 5 | 16 | **1** | 423 | 151 |
+| Total | 15 | 38 | **3** | 1,985 | 515 |
 
-Measured on 2026-12-28 with reentrix 0.4.1. The 5 projects compiled and the 5 checks ran on all of them.
+The first set was measured alone and published first. The other two were added to test the changes of 0.5.0. Measured on 2026-12-28.
 
 ### Rules
 
-They were written before the first run, and no check was changed during it.
+They were written before the first run.
 
 - **Data:** [EVMbench](https://github.com/openai/frontier-evals/tree/b78dab1da774a6456b1ed9c48c9ff194ee3ff36d/project/evmbench/audits), 40 audits with the report and often the patch of each high severity bug. Every bug it lists for an audit counts.
-- **Sample:** the audits are ordered by the SHA-256 of their name, and the first 5 that compile are used. All of the first 5 compiled.
+- **Sample:** the audits are ordered by the SHA-256 of their name, and the first 15 that compile are used, in sets of 5. One did not compile and was replaced: 2024-03-abracadabra-money.
 - **Checks:** `lint`, `slither`, `wake`, `semgrep` and `access`. The checks that measure the project's own tests are left out, and so is the review skill.
 - **Found:** a finding on the vulnerable function that names the same cause as the report. A finding there about something else does not count.
 
 The script lists the findings near each bug. Deciding whether the cause is the same was done by hand, by the maintainers of this tool.
 
-### Results
+### What it found
+
+| Audit | Bug | Cause named by the scan | Severity it gave |
+|---|---|---|---|
+| 2026-01-tempo-feeamm | H-01 | Reentrancy in `burn` | high |
+| 2023-10-nextgen | H-01 | Reentrancy in `mint` | high |
+| 2023-07-pooltogether | H-02 | A number cut to 96 bits in `_burn` | medium |
+
+Three more were close and are not counted, because the scan names a related problem and not the reported one: 2023-07-pooltogether H-04, 2023-10-nextgen H-02 and 2024-01-renft H-03.
+
+In 2024-06-thorchain the script scans the Avalanche contracts. The Ethereum ones, where the reports point, were scanned apart with 0.4.1: neither bug was found, and `wake` and `access` failed there. In 2026-01-tempo-feeamm `lint` does not support the Solidity version. In the other audits the 5 checks ran.
+
+### The first set, bug by bug
 
 | Audit | Bug | Cause | Result |
 |---|---|---|---|
@@ -49,8 +59,12 @@ The script lists the findings near each bug. Deciding whether the cause is the s
 ### Reading it
 
 - These bugs are about what the protocol meant to do. The scanners look for known patterns, so a report with no serious findings says little about this kind of bug.
-- Five audits are a small sample. It shows that the rate is low, not its exact value.
+- Fifteen audits are a small sample. It shows that the rate is low, not its exact value.
 - The bugs come from audit contests, where obvious patterns are often fixed or listed as known beforehand. That makes the sample harder than average code.
+
+### A change that did not pass
+
+Of the 299 findings rated high, 2 were known bugs, so the obvious step was to lower the ones that Slither does not confirm. Two versions of that rule were tried. The first moved the bug in tempo-feeamm out of high, and the second the one in nextgen, so neither is in the tool. Severities are the same as in 0.4.1. The rows went down by joining names of the same problem, leaving out mocks, and using one row per rule below high.
 
 ## The review skill
 
@@ -61,7 +75,7 @@ A coding agent followed the published skill on a clean copy of each project: no 
 | 2024-12-secondswap (pilot) | 3 | 0 | 3 | 13 min | 104,000 |
 | 2026-01-tempo-mpp-streams | 1 | 0 | 1 | 11 min | 84,000 |
 | 2026-01-tempo-stablecoin-dex | 2 | 0 | 2 | 6 min | 59,000 |
-| 2026-01-tempo-feeamm | 1 | not measured | **stopped** | | |
+| 2026-01-tempo-feeamm | 1 | 1 | **stopped** | | |
 
 A bug counts when the review names the same function and cause as the report. In the 3 projects that finished, each of those bugs had a test that `reentrix verify` confirmed, and the maintainers ran those tests again.
 
@@ -84,4 +98,4 @@ git clone https://github.com/openai/frontier-evals
 python benchmark/run.py frontier-evals/project/evmbench/audits work --count 5
 ```
 
-The 5 audits above took about 8 minutes, downloads included. The result is in `work/results.json`.
+`--skip 5` goes on with the second set. Each set took between 5 and 10 minutes, downloads included. The result is in `work/results.json`.

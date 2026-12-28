@@ -140,8 +140,9 @@ class Project:
         return bool(self.hardhat) and not any(f.file.endswith(".t.sol") for f in self.test_functions)
 
     def is_test(self, file: str) -> bool:
-        """Some projects keep their tests inside the source folder."""
-        inside = bool({"test", "tests", "mocks"} & set(Path(file).parts[:-1]))
+        """Some projects keep their tests and mocks inside the source folder."""
+        *folders, name = Path(file).parts
+        inside = name.startswith("Mock") or any(f in ("test", "tests") or "mock" in f.lower() for f in folders)
         return (file.startswith(self.src) and inside) or file.startswith(self.test) or file.endswith((".t.sol", ".s.sol"))
 
     def is_source(self, file: str) -> bool:

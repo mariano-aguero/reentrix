@@ -87,13 +87,14 @@ def main() -> None:
     parser.add_argument("audits", type=Path)
     parser.add_argument("work", type=Path)
     parser.add_argument("--count", type=int, default=5, help="how many audits have to compile")
+    parser.add_argument("--skip", type=int, default=0, help="leave out the first audits of the order")
     args = parser.parse_args()
     work = args.work.resolve()
     work.mkdir(exist_ok=True)
     folders = [p.parent for p in args.audits.resolve().glob("20*/config.yaml")]
     folders.sort(key=lambda p: hashlib.sha256(p.name.encode()).hexdigest())
     results: list[dict] = []
-    for audit in folders:
+    for audit in folders[args.skip:]:
         if sum("error" not in r for r in results) == args.count:
             break
         results.append(run(audit, work))

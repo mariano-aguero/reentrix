@@ -14,6 +14,12 @@ SAME_PROBLEM = {
     "unsafe-erc20-call": "erc20-unchecked-transfer",
     "transfer-return-value-not-checked": "erc20-unchecked-transfer",
     "unprotected-privileged-setter": "open-authority-write",
+    "unchecked-return-value": "unused-return",
+    "msg-value-in-loop": "msg-value-loop",
+    "struct-mapping-deletion": "mapping-deletion",
+    "block-timestamp": "timestamp",
+    "events-access": "missing-events-access-control",
+    "events-maths": "missing-events-arithmetic",
 }
 
 
@@ -117,9 +123,17 @@ def markdown(report: dict) -> str:
         if not found:
             continue
         out += [f"### {severity.capitalize()}", ""]
+        rows = [[f] for f in found] if severity == "high" else by_rule(found)
         out += table(
-            ["Rule", "Where", "What", "Reported by"],
-            [[f["rule"], place(f), f["message"], ", ".join(f["tools"])] for f in found],
+            ["Rule", "Count", "Where", "What", "Reported by"],
+            [
+                [
+                    row[0]["rule"], len(row), "<br>".join(place(f) for f in row),
+                    min((f["message"] for f in row), key=len),
+                    ", ".join(sorted({tool for f in row for tool in f["tools"]})),
+                ]
+                for row in rows
+            ],
         )
     out += ["## Functions that change state", ""]
     out += ["Sorted by findings, then by untested lines. An unnoticed change is an edit to the code that no test caught.", ""]
@@ -143,6 +157,14 @@ def markdown(report: dict) -> str:
             [[f"{s['file']}:{s['line']}", s["function"], f"`{s['change']}`"] for s in report["survivors"]],
         )
     return "\n".join(out)
+
+
+def by_rule(findings: list[dict]) -> list[list[dict]]:
+    """The same answer often settles every case of a rule, so they are read together."""
+    rules: dict[str, list[dict]] = {}
+    for finding in findings:
+        rules.setdefault(finding["rule"], []).append(finding)
+    return sorted(rules.values(), key=len)
 
 
 def place(finding: dict) -> str:

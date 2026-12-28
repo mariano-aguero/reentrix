@@ -4,6 +4,11 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor b
 
 ## Unreleased
 
+## 0.5.0
+
+- `report.md` has one row per rule for findings below high severity. On 15 audits it went from 1,985 rows to 515. `report.json` still has one entry per finding.
+- More names of the same problem are joined. `unchecked-return-value` is now `unused-return`, and `block-timestamp` is `timestamp`.
+- Mocks inside the source folder are left out: folders with `mock` in their name and files that start with `Mock`.
 - Benchmark of the scan and of the review skill on public audits, with the script and the results.
 
 ## 0.4.1
