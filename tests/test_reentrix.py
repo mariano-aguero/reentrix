@@ -14,20 +14,20 @@ VAULT = ROOT / "examples/vault"
 PROJECTS = ROOT / "tests/projects"
 
 
-def solprobe(*args) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "-m", "solprobe.cli", *map(str, args)], capture_output=True, text=True)
+def reentrix(*args) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, "-m", "reentrix.cli", *map(str, args)], capture_output=True, text=True)
 
 
 def scan(project: Path, *args) -> tuple[int, dict]:
     with tempfile.TemporaryDirectory() as out:
-        done = solprobe("scan", project, "--out", out, "--budget", "40", *args)
+        done = reentrix("scan", project, "--out", out, "--budget", "40", *args)
         report = Path(out, "report.json")
         if not report.exists():
             raise AssertionError(done.stderr)
         return done.returncode, json.loads(report.read_text())
 
 
-def found(report: dict, tool: str = "solprobe") -> set[tuple[str, str]]:
+def found(report: dict, tool: str = "reentrix") -> set[tuple[str, str]]:
     return {(f["function"], f["rule"]) for f in report["findings"] if tool in f["tools"]}
 
 
@@ -63,7 +63,7 @@ class Verify(unittest.TestCase):
     proof = VAULT / "poc/VaultPoC.t.sol"
 
     def verify(self, *args) -> tuple[int, dict]:
-        done = solprobe("verify", *args)
+        done = reentrix("verify", *args)
         return done.returncode, json.loads(done.stdout)
 
     def test_good_fix_holds(self):
@@ -169,8 +169,8 @@ class LiveChain(unittest.TestCase):
 
     def test_proof_against_the_live_chain(self):
         proof = self.project / "proof/ChainProof.t.sol"
-        self.assertEqual(solprobe("verify", self.project, proof).returncode, 1)
-        self.assertEqual(solprobe("verify", self.project, proof, "--fork-url", self.url).returncode, 0)
+        self.assertEqual(reentrix("verify", self.project, proof).returncode, 1)
+        self.assertEqual(reentrix("verify", self.project, proof, "--fork-url", self.url).returncode, 0)
 
 
 class Scanners(unittest.TestCase):
@@ -213,7 +213,7 @@ class Safety(unittest.TestCase):
     def test_refuses_a_project_with_ffi(self):
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, "foundry.toml").write_text("[profile.default]\nffi = true\n")
-            done = solprobe("scan", folder)
+            done = reentrix("scan", folder)
         self.assertEqual(done.returncode, 2)
         self.assertIn("ffi", done.stderr)
 
@@ -222,7 +222,7 @@ class Safety(unittest.TestCase):
             Path(folder, "foundry.toml").write_text("[profile.default]\nlibs = []\n")
             Path(folder, "src").mkdir()
             Path(folder, "src/A.sol").write_text("contract A { uint256 x = ; }")
-            done = solprobe("scan", folder)
+            done = reentrix("scan", folder)
         self.assertEqual(done.returncode, 2)
         self.assertIn("does not compile", done.stderr)
 

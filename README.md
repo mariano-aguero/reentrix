@@ -1,10 +1,10 @@
-# solprobe
+# reentrix
 
 Security checks for Foundry projects. One command runs the scanners, checks who can call what, measures the test suite and joins the results per function.
 
 ```
-solprobe scan path/to/project
-solprobe verify path/to/project Exploit.t.sol --fix fix.patch
+reentrix scan path/to/project
+reentrix verify path/to/project Exploit.t.sol --fix fix.patch
 ```
 
 It is a first pass and a way to settle doubts. It does not replace an audit.
@@ -16,15 +16,15 @@ Needs Python 3.10 and [Foundry](https://getfoundry.sh) 1.10 or later.
 As a Claude Code plugin, which brings the command and the review skill:
 
 ```
-/plugin install solprobe --marketplace mariano-aguero/solprobe
+/plugin install reentrix --marketplace mariano-aguero/reentrix
 ```
 
 As a command. It is not on PyPI yet:
 
 ```
-git clone https://github.com/mariano-aguero/solprobe
-uv tool install ./solprobe
-solprobe doctor
+git clone https://github.com/mariano-aguero/reentrix
+uv tool install ./reentrix
+reentrix doctor
 ```
 
 `doctor` lists the optional tools that are missing and how to install them. A missing tool is shown in the report as `missing`, never as zero findings.
@@ -52,13 +52,13 @@ solprobe doctor
 | `necessist` | Necessist | lines of a test that can be removed without the test failing |
 | `fork` | forge | tests that pass locally and fail on a live chain, with `--fork-url` |
 
-The semgrep rules are not part of this project. `solprobe rules` downloads them at a fixed commit. Their license is CC BY-NC-SA 4.0, which does not allow commercial use, so check it before using them in paid work.
+The semgrep rules are not part of this project. `reentrix rules` downloads them at a fixed commit. Their license is CC BY-NC-SA 4.0, which does not allow commercial use, so check it before using them in paid work.
 
 `smells` and `mutation` matter most for generated test suites, which often reach every line and assert little.
 
 ## The report
 
-`.solprobe/report.md` for people and `.solprobe/report.json` for scripts. Findings that several tools raise about one function are joined. A table lists every function that can change state, with its caller check, tested lines, unnoticed changes and findings.
+`.reentrix/report.md` for people and `.reentrix/report.json` for scripts. Findings that several tools raise about one function are joined. A table lists every function that can change state, with its caller check, tested lines, unnoticed changes and findings.
 
 Options for `scan`:
 
@@ -78,8 +78,8 @@ Write a test that passes only while the bug exists, with imports as if it were i
 Try it on the example, which has three planted bugs:
 
 ```
-solprobe scan examples/vault
-solprobe verify examples/vault examples/vault/poc/VaultPoC.t.sol --fix examples/vault/fix.patch
+reentrix scan examples/vault
+reentrix verify examples/vault examples/vault/poc/VaultPoC.t.sol --fix examples/vault/fix.patch
 ```
 
 A fix that `holds` stopped that one test. It can still leave another way in.
@@ -102,7 +102,7 @@ Building and testing a project runs its code. Checks run on temporary copies, an
 
 ## The review skill
 
-`skills/solprobe/SKILL.md` describes a review that starts from the report and only counts a bug when `verify` confirms it. The command line tool uses no model.
+`skills/reentrix/SKILL.md` describes a review that starts from the report and only counts a bug when `verify` confirms it. The command line tool uses no model.
 
 ## License
 

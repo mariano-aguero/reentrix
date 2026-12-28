@@ -265,7 +265,7 @@ def access(project: Project, _budget: float) -> CheckRun:
                 rule, severity, message = verdict(unit.nodes[variable], variable in trusted, variable in facts.tested, facts)
                 key = (file, node["src"], unit.nodes[variable]["name"])
                 where = project.function_at(file, line) or f"{contract['name']}.{node['name'] or node['kind']}"
-                findings[key] = Finding("solprobe", rule, severity, message, file, line, where)
+                findings[key] = Finding("reentrix", rule, severity, message, file, line, where)
     return CheckRun("access", findings=list(findings.values()), data={"unchecked": sorted(unchecked - {""})})
 
 

@@ -47,8 +47,8 @@ def suite(project: Project, budget: float) -> CheckRun:
 
 def coverage(project: Project, budget: float) -> CheckRun:
     root = project.copy("coverage")
-    cmd = ["forge", "coverage", "--report", "lcov", "--report-file", "solprobe.lcov"]
-    report = root / "solprobe.lcov"
+    cmd = ["forge", "coverage", "--report", "lcov", "--report-file", "reentrix.lcov"]
+    report = root / "reentrix.lcov"
     note = ""
     output = run(cmd, root, budget)
     if not report.exists():
@@ -96,7 +96,7 @@ def smells(project: Project, _budget: float) -> CheckRun:
             for rule, severity, message in judge(project, analyzer, file, node):
                 line = project.lines(file, node)[0]
                 name = f"{contract['name']}.{node['name']}"
-                findings[file, name, rule] = Finding("solprobe", rule, severity, message, file, line, name)
+                findings[file, name, rule] = Finding("reentrix", rule, severity, message, file, line, name)
     if not count:
         return CheckRun("smells", "skipped", "the project has no tests")
     return CheckRun("smells", note=f"{count} tests read", findings=list(findings.values()))
@@ -265,7 +265,7 @@ def fuzz(project: Project, budget: float) -> CheckRun:
         for target, metric in (kind.get("metrics") or {}).items():
             if metric["calls"] and metric["reverts"] / metric["calls"] > 0.9:
                 message = f"{metric['reverts']} of {metric['calls']} calls to {target} revert, so it is hardly tested"
-                findings.append(Finding("solprobe", "fuzz-target-reverts", "low", message, function=name))
+                findings.append(Finding("reentrix", "fuzz-target-reverts", "low", message, function=name))
     return CheckRun("fuzz", note=f"{len(results)} properties, {calls:,} calls", findings=findings)
 
 

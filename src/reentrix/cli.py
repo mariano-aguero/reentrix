@@ -38,7 +38,7 @@ TOOLS = {
     "forge": ("required", "https://getfoundry.sh (1.10 or later)"),
     "slither": ("slither", "uv tool install slither-analyzer"),
     "wake": ("wake", "uv tool install eth-wake"),
-    "semgrep": ("semgrep, with `solprobe rules`", "uv tool install semgrep"),
+    "semgrep": ("semgrep, with `reentrix rules`", "uv tool install semgrep"),
     "zizmor": ("workflows", "uv tool install zizmor"),
     "necessist": ("necessist", "cargo install necessist --locked"),
     "gitleaks": ("secrets", "brew install gitleaks"),
@@ -88,7 +88,7 @@ def scan(project: Project, names: list[str], budget: float) -> list[CheckRun]:
 
 
 def parse() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="solprobe", description="Security checks for Foundry projects.")
+    parser = argparse.ArgumentParser(prog="reentrix", description="Security checks for Foundry projects.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="show which tools are installed")
 
@@ -106,7 +106,7 @@ def parse() -> argparse.Namespace:
     scan_cmd.add_argument("--only", nargs="+", choices=CHECKS, metavar="CHECK", help=f"any of: {', '.join(CHECKS)}")
     scan_cmd.add_argument("--files", nargs="+", default=[], metavar="FILE", help="mutate only these files, as in src/Vault.sol")
     scan_cmd.add_argument("--quick", action="store_true", help=f"leave out {', '.join(DEEP)}")
-    scan_cmd.add_argument("--out", type=Path, help="report folder (default <project>/.solprobe)")
+    scan_cmd.add_argument("--out", type=Path, help="report folder (default <project>/.reentrix)")
     scan_cmd.add_argument("--fail-on", choices=SEVERITIES, help="exit 1 on a finding this severe or worse")
 
     verify_cmd = commands.add_parser("verify", parents=[common], help="settle a suspected bug, and a fix, with a test")
@@ -134,7 +134,7 @@ def work(args: argparse.Namespace) -> int:
     root = args.project.resolve()
     if not (root / "foundry.toml").exists():
         raise CheckError("failed", f"{root} has no foundry.toml")
-    out = (args.out or root / ".solprobe") if args.command == "scan" else None
+    out = (args.out or root / ".reentrix") if args.command == "scan" else None
     if out:
         try:
             out.mkdir(parents=True, exist_ok=True)
@@ -142,7 +142,7 @@ def work(args: argparse.Namespace) -> int:
             raise CheckError("failed", f"cannot write the report to {out}: {error.strerror}") from None
     if run(["forge", "config", "--json"], root, 60).json()["ffi"] and not args.allow_ffi:
         raise CheckError("failed", "this project sets ffi = true, so its tests can run any command here; read them, then pass --allow-ffi")
-    with tempfile.TemporaryDirectory(prefix="solprobe-") as folder:
+    with tempfile.TemporaryDirectory(prefix="reentrix-") as folder:
         # Tools print resolved paths, and macOS puts the temporary folder behind a link.
         project = Project(root, Path(folder).resolve(), args.budget)
         if args.fork_url:

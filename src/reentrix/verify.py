@@ -53,7 +53,7 @@ def _tests(root: Path, budget: float, fork: dict, *selection: str) -> dict:
 
 def _empty_tests(root: Path, target: str, budget: float) -> list[str]:
     """A proof that asserts nothing would pass with or without the bug."""
-    with tempfile.TemporaryDirectory(prefix="solprobe-") as folder:
+    with tempfile.TemporaryDirectory(prefix="reentrix-") as folder:
         tests = smells(Project(root, Path(folder).resolve(), budget), budget).findings
     rules = ("test-without-check", "check-always-true")
     return [f"{t.function}: {t.message}" for t in tests if t.file == target and t.rule in rules]

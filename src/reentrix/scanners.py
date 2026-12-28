@@ -91,7 +91,7 @@ def wake(project: Project, budget: float) -> CheckRun:
     return CheckRun("wake", findings=findings)
 
 
-RULES = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "solprobe/semgrep-smart-contracts"
+RULES = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "reentrix/semgrep-smart-contracts"
 RULES_URL = "https://github.com/Decurity/semgrep-smart-contracts"
 RULES_COMMIT = "0c62bf6eff3807e931e1105dc8945bff60068803"
 
@@ -108,7 +108,7 @@ def fetch_rules() -> None:
 def semgrep(project: Project, budget: float) -> CheckRun:
     rules = RULES / "solidity/security"
     if not rules.is_dir():
-        raise CheckError("missing", "run `solprobe rules` first")
+        raise CheckError("missing", "run `reentrix rules` first")
     cmd = ["semgrep", "scan", "--config", str(rules), "--json", "--quiet", "--metrics=off", "--disable-version-check"]
     # Its default ignore list skips folders by name, so files are passed one by one.
     files = sorted({function.file for function in project.functions})
