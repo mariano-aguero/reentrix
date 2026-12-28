@@ -1,6 +1,5 @@
 import argparse
 import json
-import shutil
 import sys
 import tempfile
 import time
@@ -12,6 +11,7 @@ from .access import access
 from .model import SEVERITIES, CheckRun
 from .project import Project
 from .shell import CheckError, run
+from .tools import doctor, setup
 from .verify import verify
 
 QUICK = {
@@ -33,32 +33,6 @@ QUICK = {
 # Each of these uses every core, so they run one at a time.
 DEEP = {"mutation": quality.mutation, "fuzz": quality.fuzz, "medusa": quality.medusa, "necessist": quality.necessist}
 CHECKS = {**QUICK, **DEEP}
-
-TOOLS = {
-    "forge": ("required", "https://getfoundry.sh (1.10 or later)"),
-    "slither": ("slither", "uv tool install slither-analyzer"),
-    "wake": ("wake", "uv tool install eth-wake"),
-    "semgrep": ("semgrep, with `reentrix rules`", "uv tool install semgrep"),
-    "zizmor": ("workflows", "uv tool install zizmor"),
-    "necessist": ("necessist", "cargo install necessist --locked"),
-    "gitleaks": ("secrets", "brew install gitleaks"),
-    "osv-scanner": ("dependencies", "brew install osv-scanner"),
-    "medusa": ("medusa, only with a medusa.json", "brew install medusa"),
-    "z3": ("symbolic", "brew install z3"),
-}
-
-
-def doctor() -> int:
-    for tool, (purpose, install) in TOOLS.items():
-        found = shutil.which(tool)
-        print(f"{'ok     ' if found else 'missing'} {tool:12} {purpose}{'' if found else f': {install}'}")
-    if not shutil.which("forge"):
-        return 2
-    help_text = run(["forge", "test", "--help"], Path.cwd(), 60).stdout
-    lacking = [flag for flag in ("--mutate", "--symbolic", "--brutalize") if flag not in help_text]
-    if lacking:
-        print(f"old     forge lacks {', '.join(lacking)}: run foundryup")
-    return 2 if lacking else 0
 
 
 def execute(name: str, project: Project, budget: float) -> CheckRun:
@@ -91,7 +65,9 @@ def parse() -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="reentrix", description="Security checks for Foundry projects.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="show which tools are installed")
-
+    setup_cmd = commands.add_parser("setup", help="install the optional tools that are missing")
+    setup_cmd.add_argument("--all", action="store_true", help="include Necessist, which compiles for minutes")
+    setup_cmd.add_argument("--yes", action="store_true", help="install without asking")
     commands.add_parser("rules", help="download the semgrep rules (CC BY-NC-SA 4.0, no commercial use)")
 
     common = argparse.ArgumentParser(add_help=False)
@@ -120,6 +96,8 @@ def main() -> int:
     try:
         if args.command == "doctor":
             return doctor()
+        if args.command == "setup":
+            return setup(args.all, args.yes)
         if args.command == "rules":
             scanners.fetch_rules()
             print(f"{scanners.RULES}\nlicense: CC BY-NC-SA 4.0, no commercial use")

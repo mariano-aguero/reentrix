@@ -209,6 +209,44 @@ class Scanners(unittest.TestCase):
         self.assertIn(("GoodTest.test_add_extraStep", "unneeded-test-line"), found(report, "necessist"))
 
 
+class Setup(unittest.TestCase):
+    def setup_with(self, *flags: str, exit_code: int = 0) -> tuple[subprocess.CompletedProcess, list[str]]:
+        """Run setup on a machine whose only installer is a fake uv that writes down its calls."""
+        with tempfile.TemporaryDirectory() as folder:
+            uv, calls = Path(folder, "uv"), Path(folder, "calls")
+            package = '${5%%==*}'
+            uv.write_text(f"""#!/bin/sh
+echo "$*" >> {calls}
+[ {exit_code} = 0 ] || exit {exit_code}
+name={package}; name=${{name#eth-}}; name=${{name%-analyzer}}
+printf '#!/bin/sh\\n' > {folder}/$name && /bin/chmod +x {folder}/$name
+""")
+            uv.chmod(0o755)
+            done = subprocess.run(
+                [sys.executable, "-m", "reentrix.cli", "setup", *flags],
+                env={"PATH": folder}, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+            )
+            return done, calls.read_text().splitlines() if calls.exists() else []
+
+    def test_installs_nothing_without_consent(self):
+        done, calls = self.setup_with()
+        self.assertEqual(calls, [])
+        self.assertIn("slither-analyzer==0.11.3", done.stdout)
+        self.assertIn("Nothing was installed", done.stdout)
+
+    def test_installs_pinned_versions_and_lists_the_rest(self):
+        done, calls = self.setup_with("--yes")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(len(calls), 4)
+        self.assertTrue(all("==" in call for call in calls), calls)
+        self.assertIn("brew install gitleaks", done.stdout.split("by hand")[1])
+
+    def test_reports_a_failed_install(self):
+        done, _ = self.setup_with("--yes", exit_code=1)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("Failed:", done.stdout)
+
+
 class Safety(unittest.TestCase):
     def test_refuses_a_project_with_ffi(self):
         with tempfile.TemporaryDirectory() as folder:

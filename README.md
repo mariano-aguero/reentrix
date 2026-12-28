@@ -24,10 +24,37 @@ As a command. It is not on PyPI yet:
 ```
 git clone https://github.com/mariano-aguero/reentrix
 uv tool install ./reentrix
-reentrix doctor
 ```
 
-`doctor` lists the optional tools that are missing and how to install them. A missing tool is shown in the report as `missing`, never as zero findings.
+### The other tools
+
+Foundry is the only one that is required. The rest are optional, and `setup` installs the ones you are missing:
+
+```
+reentrix setup
+```
+
+It lists the exact commands and asks before running them. With the plugin, Claude Code shows you the same list and asks for your approval.
+
+| Tools | Installed with |
+|---|---|
+| Slither, Wake, semgrep, zizmor | `uv`, at the versions this project is tested with |
+| gitleaks, osv-scanner, medusa, z3 | `brew`, latest version |
+| Necessist | `cargo`, only with `--all`: it compiles for a few minutes and needs Rust |
+
+- Without `uv`, `brew` or `cargo`, `setup` lists what to install by hand. It never installs those three, or Foundry.
+- `--yes` skips the question, for CI.
+- `reentrix doctor` shows what is installed. A tool you leave out appears in the report as `missing`, never as zero findings.
+
+### The semgrep rules
+
+`setup` installs semgrep but not its rules. They come from [Decurity](https://github.com/Decurity/semgrep-smart-contracts) under CC BY-NC-SA 4.0, which **does not allow commercial use**. A paid audit is likely to count as commercial, so read the license first. If it fits your case:
+
+```
+reentrix rules
+```
+
+This downloads them at a fixed commit to `~/.cache/reentrix`. Without them, the `semgrep` check is shown as `missing` and everything else works the same.
 
 ## What it checks
 
@@ -37,7 +64,7 @@ reentrix doctor
 | `lint` | forge lint | high, medium and low lints |
 | `slither` | Slither | detectors above informational |
 | `wake` | Wake | detectors above informational |
-| `semgrep` | semgrep with [Decurity's rules](https://github.com/Decurity/semgrep-smart-contracts) | patterns taken from real DeFi exploits |
+| `semgrep` | semgrep with [Decurity's rules](#the-semgrep-rules) | patterns taken from real DeFi exploits |
 | `workflows` | zizmor | GitHub Actions that leak secrets or run untrusted input |
 | `secrets` | gitleaks | keys and tokens in the working tree |
 | `dependencies` | osv-scanner | known vulnerabilities in lockfiles outside `lib` and `node_modules` |
@@ -51,8 +78,6 @@ reentrix doctor
 | `medusa` | medusa | properties, when the project has a `medusa.json` |
 | `necessist` | Necessist | lines of a test that can be removed without the test failing |
 | `fork` | forge | tests that pass locally and fail on a live chain, with `--fork-url` |
-
-The semgrep rules are not part of this project. `reentrix rules` downloads them at a fixed commit. Their license is CC BY-NC-SA 4.0, which does not allow commercial use, so check it before using them in paid work.
 
 `smells` and `mutation` matter most for generated test suites, which often reach every line and assert little.
 

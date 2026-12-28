@@ -19,7 +19,7 @@ jobs:
         with:
           version: v1.10.1
       - run: sudo apt-get update && sudo apt-get install -y z3
-      - run: pip install slither-analyzer==0.11.3 -e .
-      - run: pipx install eth-wake==5.0.0 && pipx install semgrep==1.190.0 && pipx install zizmor==1.33.1
+      - run: pip install uv==0.11.0 -e .
+      - run: reentrix setup --yes
       - run: reentrix rules
       - run: python tests/test_reentrix.py
