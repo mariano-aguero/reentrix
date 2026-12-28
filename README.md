@@ -1,16 +1,17 @@
 <p align="center">
-  <img src="assets/banner.png" alt="reentrix: a snake that bites its own tail around a contract, next to a call that runs before the balance is set to zero">
+  <img src="https://raw.githubusercontent.com/mariano-aguero/reentrix/main/assets/banner.png" alt="reentrix: a snake that bites its own tail around a contract, next to a call that runs before the balance is set to zero">
 </p>
 
 # reentrix
 
 [![CI](https://github.com/mariano-aguero/reentrix/actions/workflows/ci.yml/badge.svg)](https://github.com/mariano-aguero/reentrix/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/mariano-aguero/reentrix?color=22c55e)](https://github.com/mariano-aguero/reentrix/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-22c55e)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab?logo=python&logoColor=white)](pyproject.toml)
+[![PyPI](https://img.shields.io/pypi/v/reentrix?color=22c55e)](https://pypi.org/project/reentrix/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-22c55e)](https://github.com/mariano-aguero/reentrix/blob/main/LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab?logo=python&logoColor=white)](https://github.com/mariano-aguero/reentrix/blob/main/pyproject.toml)
 [![Solidity](https://img.shields.io/badge/Solidity-Foundry%20%7C%20Hardhat-363636?logo=solidity)](#hardhat-projects)
 [![Agents](https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Codex%20%7C%20Copilot%20%7C%20Gemini-7c3aed)](#install)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-2dd4bf)](CONTRIBUTING.md)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-2dd4bf)](https://github.com/mariano-aguero/reentrix/blob/main/CONTRIBUTING.md)
 
 Security checks for Solidity projects built with Foundry or Hardhat. One command runs the scanners, checks who can call what, measures the test suite and joins the results per function.
 
@@ -41,10 +42,10 @@ In Claude Code the plugin also brings the `reentrix` command. In the others the 
 
 ### As a command
 
-It needs no agent and uses no model. It is not on PyPI yet:
+It needs no agent and uses no model:
 
 ```
-uv tool install git+https://github.com/mariano-aguero/reentrix
+uv tool install reentrix
 ```
 
 ### The other tools
@@ -162,7 +163,7 @@ Building and testing a project runs its code. Checks run on temporary copies, an
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as [SECURITY.md](SECURITY.md) says. Changes are listed in the [changelog](CHANGELOG.md).
+See [CONTRIBUTING.md](https://github.com/mariano-aguero/reentrix/blob/main/CONTRIBUTING.md). Report vulnerabilities as [SECURITY.md](https://github.com/mariano-aguero/reentrix/blob/main/SECURITY.md) says. Changes are listed in the [changelog](https://github.com/mariano-aguero/reentrix/blob/main/CHANGELOG.md).
 
 ## License
 

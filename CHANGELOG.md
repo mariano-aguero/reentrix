@@ -4,6 +4,10 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor b
 
 ## Unreleased
 
+## 0.4.1
+
+- Published on PyPI: `uv tool install reentrix`.
+
 ## 0.4.0
 
 - Installs in Codex, GitHub Copilot CLI and Gemini CLI, and in Cursor, OpenCode and others through `npx skills`. The skill asks before installing the command where the agent does not provide it.
