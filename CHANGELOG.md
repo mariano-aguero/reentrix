@@ -2,7 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor bump can change behavior.
 
-## Unreleased
+## 0.7.0
+
+- `fuzz` reports every broken invariant of a contract, not only the first one, with the calls that break it. It counts calls discarded by `vm.assume` as not tested, and lists how many calls to each function succeeded.
+- A `setUp` that fails in `fuzz` is a `failing-test`, not a `broken-property`.
 
 ## 0.6.0
 

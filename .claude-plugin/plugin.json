@@ -1,6 +1,6 @@
 {
   "name": "reentrix",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Security review of Foundry and Hardhat projects: scanners, access control, test quality, mutation and fuzzing, with every bug and fix settled by a test",
   "author": { "name": "Mariano Aguero" },
   "homepage": "https://github.com/mariano-aguero/reentrix#readme",
