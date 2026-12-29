@@ -227,7 +227,8 @@ class Invariants(unittest.TestCase):
         prefix = "test/Bank.t.sol:BankTest."
         broken = {f["function"]: f["message"] for f in report["findings"] if f["rule"] == "broken-property"}
         self.assertEqual(set(broken), {prefix + "invariant_countIsSmall()", prefix + "invariant_totalIsTheSum()"})
-        self.assertRegex(broken[prefix + "invariant_totalIsTheSum()"], r"sum of balances; 1\. deposit\(.*; 2\. refund\(")
+        # The fuzzer can get there through either refund function.
+        self.assertRegex(broken[prefix + "invariant_totalIsTheSum()"], r"sum of balances; 1\. deposit\(.*; 2\. refund(Exact)?\(")
         wasted = [f["function"] for f in report["findings"] if f["rule"] == "fuzz-target-reverts"]
         self.assertEqual(wasted, ["test/Bank.t.sol:Handler.refundExact"])
         succeeded = {f["function"].split(".")[-1]: f["succeeded"] for f in report["fuzzed"]}
