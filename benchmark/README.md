@@ -109,6 +109,27 @@ This does not show that the review finds every bug:
 
 The reviews also reported bugs that are not in EVMbench: 4 rated medium in the pilot, and 7 and 3 in the other two. Each has a test that `verify` confirmed, but nobody outside has judged whether they are real problems or accepted behavior.
 
+### A step that did not pass
+
+The idea: before reading the code, the agent writes down the rules of the project, turns them into invariants and fuzzes them. Six reviews compared the skill with and without that step on the first 3 audits of the same order that compile and had not been used for the skill, on 2026-12-28 and 29. The rule was written before the first run: the step had to find a known bug that the skill missed without it, and miss none that it found.
+
+| Audit | Known bugs | With the step | Without it |
+|---|---|---|---|
+| 2024-07-basin | 2 | 2 | 2 |
+| 2024-08-phi | 6 | 5 | 5 |
+| 2024-03-neobase | 1 | 1 | 1 |
+| Total | 9 | **8** | **8** |
+
+The step found no extra known bug, so it is not in the skill. It used 28% more tokens on basin and 17% more on phi. The invariants it added to the suite also made `verify` reject correct fixes and run out of time.
+
+This does not show that invariants are useless:
+
+- **There was little to gain.** The skill already found 8 of the 9 without them.
+- **The model remembered.** It recognised the three projects and recalled most of the known bugs. A fair test needs code it has never seen.
+- **One bug is close.** For phi H-04 the review with the step proved a related problem in the same feature, not the reported cause. Counting it would give 9 against 8, with a bug the model recalled.
+- **The runs were not fully separate.** Two of the reviews with the step saw a few lines from other reviews, and said they did not use them. The one on neobase also asked another model for advice once, and read the code before writing the rules.
+- One run each.
+
 ## Run the scan yourself
 
 It downloads and compiles other people's code. Install scripts are not run, but use a container if in doubt. The semgrep rules do not allow commercial use.
