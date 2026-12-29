@@ -93,6 +93,7 @@ def parse() -> argparse.Namespace:
     verify_cmd = commands.add_parser("verify", parents=[common], help="settle suspected bugs, and their fixes, with tests")
     verify_cmd.add_argument("proofs", nargs="+", type=Path, metavar="proof", help="test that passes while the bug exists, written as if in the test folder")
     verify_cmd.add_argument("--fix", nargs="+", default=[], type=Path, help="patch to judge with the project's suite: one for every proof, or one for each in the same order, with - for none")
+    verify_cmd.add_argument("--skip-invariants", action="store_true", help="leave out the invariants, which can be slow or fail at random; the result lists them")
     return parser.parse_args()
 
 
@@ -143,7 +144,7 @@ def work(args: argparse.Namespace) -> int:
         if args.fork_block:
             project.fork["FOUNDRY_FORK_BLOCK_NUMBER"] = str(args.fork_block)
         if args.command == "verify":
-            results = verify(project, args.fix, args.budget)
+            results = verify(project, args.fix, args.budget, args.skip_invariants)
             print(json.dumps(results if len(results) > 1 else results[0], indent=2))
             if any(result.get("fix") == "not judged" for result in results):
                 return 2

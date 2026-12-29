@@ -146,6 +146,8 @@ To settle several bugs, pass all their tests in one command: the project compile
 reentrix verify path/to/project A.t.sol B.t.sol --fix a.patch b.patch
 ```
 
+The suite includes the project's invariants. They can be slow, and a random run can fail for a reason that has nothing to do with the patch. `--skip-invariants` leaves them out, and the result lists them in `not_run`: a fix that `holds` was not checked against those.
+
 A fix that `holds` stopped that one test. It can still leave another way in.
 
 ## How much it finds

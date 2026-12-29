@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor bump can change behavior.
 
+## 0.9.0
+
+- `verify --skip-invariants` leaves out the project's invariants, which can be slow or fail at random. The result lists them in `not_run`.
+
 ## 0.8.0
 
 - `verify` takes several tests, and one patch for all of them or one for each, with `-` for none. It compiles the project once, plus once for each patch. Before, almost every step of every bug compiled it again. With several tests it prints a list.

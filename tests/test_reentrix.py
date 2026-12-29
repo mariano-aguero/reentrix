@@ -136,6 +136,30 @@ class Verify(unittest.TestCase):
         ])
         self.assertEqual([r.get("fix") for r in unfixed], ["holds", None])
 
+    def test_invariants_can_be_left_out_and_are_listed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            vault = Path(folder, "vault")
+            shutil.copytree(VAULT, vault)
+            with (vault / "foundry.toml").open("a") as config:
+                config.write('\nno_match_test = "test_broken"\n')
+            header = 'pragma solidity ^0.8.20; import { Vault } from "../src/Vault.sol";'
+            # Holds only while anyone can take the vault, so the fix breaks it.
+            (vault / "test/Open.t.sol").write_text(header + "contract Open { Vault v; function setUp() public { v = new Vault(); }"
+                " function test_broken() public pure { revert(); }"
+                " function invariant_open() public { new Taker().take(new Vault()); } }"
+                "contract Taker { function take(Vault v) public { v.setOwner(address(this)); } }")
+            fix = ("--fix", VAULT / "fix.patch")
+            code, result = self.verify(vault, self.proof, *fix)
+            self.assertEqual((code, result["fix"]), (1, "rejected"))
+            self.assertIn("invariant_open", result["reasons"][0])
+            self.assertNotIn("not_run", result)
+            code, result = self.verify(vault, self.proof, *fix, "--skip-invariants")
+            self.assertEqual((code, result["fix"]), (0, "holds"))
+            self.assertEqual(result["not_run"], ["test/Open.t.sol:Open.invariant_open"])
+            code, result = self.verify(vault, vault / "test/Open.t.sol", "--skip-invariants")
+            self.assertEqual((code, result["proof"]), (1, "not confirmed"))
+            self.assertIn("was left out", result["reasons"][0])
+
     def test_a_wrong_path_or_count_stops_before_compiling(self):
         done = reentrix("verify", VAULT, "Missing.t.sol")
         self.assertEqual(done.returncode, 2)

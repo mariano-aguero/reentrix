@@ -9,15 +9,18 @@ from .shell import CheckError, run
 
 SIZE_LIMIT = 24_576
 NO_FIX = Path("-")
+INVARIANTS = "^(invariant|statefulFuzz)"
 
 
-def verify(project: Project, fixes: list[Path], budget: float) -> list[dict]:
+def verify(project: Project, fixes: list[Path], budget: float, skip_invariants: bool = False) -> list[dict]:
     """`fixes` is empty, one patch for every proof, or one patch (or NO_FIX) for each."""
     root = project.copy("verify")
-    before, suite = _tests(project, root, budget)
+    left_out = _invariants(root, budget) if skip_invariants else []
+    filters = _without_invariants(root) if left_out else []
+    before, suite = _tests(project, root, budget, filters)
     sizes = _oversized(project, root, budget)
     empty = _empty_tests(project, budget)
-    results = {proof: _settle(proof, before[proof], empty) for proof in project.proofs}
+    results = {proof: _settle(proof, before[proof], empty, left_out) for proof in project.proofs}
 
     by_fix: dict[Path, list[str]] = {}
     for proof, fix in zip(project.proofs, fixes * len(project.proofs) if len(fixes) == 1 else fixes):
@@ -26,7 +29,7 @@ def verify(project: Project, fixes: list[Path], budget: float) -> list[dict]:
     for number, (fix, proofs) in enumerate(by_fix.items()):
         try:
             patched = _apply(project, f"fix{number}", fix, budget)
-            after, suite_after = _tests(project, patched, budget)
+            after, suite_after = _tests(project, patched, budget, filters)
             grown = _oversized(project, patched, budget) - sizes
         except CheckError as error:
             for proof in proofs:
@@ -38,11 +41,14 @@ def verify(project: Project, fixes: list[Path], budget: float) -> list[dict]:
         for proof in proofs:
             reasons = _still_works(before[proof], after[proof]) + broken
             results[proof].update(fix="rejected" if reasons else "holds", reasons=reasons)
+            if left_out:
+                results[proof]["not_run"] = left_out
     return list(results.values())
 
 
-def _settle(proof: str, tests: dict, empty: list) -> dict:
-    reasons = [f"{name}: {r['status']} {r.get('reason') or ''}".strip() for name, r in tests.items() if r["status"] != "Success"]
+def _settle(proof: str, tests: dict, empty: list, left_out: list[str]) -> dict:
+    reasons = [f"{name} was left out, so write it as a test" for name in left_out if name.startswith(f"{proof}:")]
+    reasons += [f"{name}: {r['status']} {r.get('reason') or ''}".strip() for name, r in tests.items() if r["status"] != "Success"]
     reasons += [f"{finding.function}: {finding.message}" for finding in empty if finding.file == proof]
     if not tests or reasons:
         return {"file": proof, "proof": "not confirmed", "reasons": reasons or ["the file has no tests"]}
@@ -67,10 +73,21 @@ def _apply(project: Project, name: str, fix: Path, budget: float) -> Path:
     return root
 
 
-def _tests(project: Project, root: Path, budget: float) -> tuple[dict[str, dict], dict]:
+def _invariants(root: Path, budget: float) -> list[str]:
+    listed = run(["forge", "test", "--list", "--json", "--match-test", INVARIANTS, *BUILD], root, budget).json()
+    return sorted(f"{file}:{contract}.{name}" for file, found in listed.items() for contract, names in found.items() for name in names)
+
+
+def _without_invariants(root: Path) -> list[str]:
+    """The option replaces the project's own no_match_test, so keep that one too."""
+    own = run(["forge", "config", "--json"], root, 60).json().get("no_match_test")
+    return ["--no-match-test", f"{INVARIANTS}|({own})" if own else INVARIANTS]
+
+
+def _tests(project: Project, root: Path, budget: float, filters: list[str]) -> tuple[dict[str, dict], dict]:
     """Run everything once: the results of each proof, and those of the project's own suite."""
     proofs, suite = {proof: {} for proof in project.proofs}, {}
-    for name, result in outcomes(run(["forge", "test", "--json", *BUILD], root, budget, project.fork).json()).items():
+    for name, result in outcomes(run(["forge", "test", "--json", *filters, *BUILD], root, budget, project.fork).json()).items():
         proofs.get(name.partition(":")[0], suite)[name] = result
     return proofs, suite
 
