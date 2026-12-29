@@ -45,7 +45,7 @@ class Report(unittest.TestCase):
     def test_low_findings_of_one_rule_share_a_row(self):
         findings = [Finding("slither", "timestamp", "low", "", "src/A.sol", line, f"A.f{line}") for line in (1, 2)]
         findings += [Finding("wake", "reentrancy", "high", "", "src/A.sol", line, f"A.f{line}") for line in (1, 2)]
-        text = markdown({"project": "a", "checks": [], "findings": group(findings), "functions": [], "survivors": []})
+        text = markdown({"project": "a", "checks": [], "findings": group(findings), "functions": [], "fuzzed": [], "survivors": []})
         self.assertIn("| timestamp | 2 | A.f1 (src/A.sol:1)<br>A.f2 (src/A.sol:2) |", text)
         self.assertEqual(text.count("| reentrancy | 1 |"), 2)
 
@@ -162,6 +162,20 @@ class Deep(unittest.TestCase):
             (prefix + "check_half(uint256)", "broken-property"),
             (prefix + "test_dirty()", "breaks-with-dirty-memory"),
         })
+
+
+class Invariants(unittest.TestCase):
+    def test_reports_each_broken_rule_and_the_calls_that_break_it(self):
+        _, report = scan(PROJECTS / "invariants", "--only", "fuzz")
+        prefix = "test/Bank.t.sol:BankTest."
+        broken = {f["function"]: f["message"] for f in report["findings"] if f["rule"] == "broken-property"}
+        self.assertEqual(set(broken), {prefix + "invariant_countIsSmall()", prefix + "invariant_totalIsTheSum()"})
+        self.assertRegex(broken[prefix + "invariant_totalIsTheSum()"], r"sum of balances; 1\. deposit\(.*; 2\. refund\(")
+        wasted = [f["function"] for f in report["findings"] if f["rule"] == "fuzz-target-reverts"]
+        self.assertEqual(wasted, ["test/Bank.t.sol:Handler.refundExact"])
+        succeeded = {f["function"].split(".")[-1]: f["succeeded"] for f in report["fuzzed"]}
+        self.assertGreater(succeeded["deposit"], succeeded["refundExact"])
+        self.assertTrue(report["checks"][0]["note"].startswith("3 properties"))
 
 
 class LiveChain(unittest.TestCase):

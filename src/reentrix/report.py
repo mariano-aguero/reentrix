@@ -52,6 +52,7 @@ def build(project: Project, runs: list[CheckRun]) -> dict:
         ],
         "findings": grouped,
         "functions": function_map(project, by_name, grouped),
+        "fuzzed": by_name["fuzz"].data.get("fuzzed", []) if "fuzz" in by_name else [],
         "survivors": by_name["mutation"].data.get("survivors", []) if "mutation" in by_name else [],
     }
 
@@ -150,6 +151,10 @@ def markdown(report: dict) -> str:
             for r in report["functions"]
         ],
     )
+    if report["fuzzed"]:
+        out += ["## Calls made by the fuzzer", ""]
+        out += ["A rule says nothing about a function that hardly ever succeeded.", ""]
+        out += table(["Function", "Calls", "Succeeded"], [[f["function"], f["calls"], f["succeeded"]] for f in report["fuzzed"]])
     if report["survivors"]:
         out += ["## Changes no test noticed", ""]
         out += table(

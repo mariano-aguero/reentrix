@@ -17,9 +17,24 @@ BROKEN = "Failure"
 def outcomes(report: dict) -> dict[str, dict]:
     """Flatten forge's JSON to {"test/A.t.sol:ATest.test_x()": result}."""
     return {
-        f"{suite}.{name}": result
+        f"{suite}.{test}": result
         for suite, content in report.items()
-        for name, result in content["test_results"].items()
+        for name, joined in content["test_results"].items()
+        for test, result in separate(name, joined).items()
+    }
+
+
+def separate(name: str, joined: dict) -> dict[str, dict]:
+    """forge joins the invariants of a contract in one result, named after one of them."""
+    states = joined.get("invariant_predicate_results")
+    if not states:
+        return {name: joined}
+    examples = {f["name"]: f.get("counterexample") for f in joined.get("invariant_failures") or []}
+    return {
+        f"{state['name']}()": {
+            **joined, "status": state["status"], "reason": state.get("reason"), "counterexample": examples.get(state["name"]),
+        }
+        for state in states
     }
 
 
@@ -28,8 +43,7 @@ def failing(results: dict[str, dict]) -> set[str]:
 
 
 def reason(result: dict) -> str:
-    causes = [failure["reason"] for failure in result.get("invariant_failures") or []]
-    return str(result.get("reason") or next(filter(None, causes), "fails"))
+    return str(result.get("reason") or "fails")
 
 
 def suite(project: Project, budget: float) -> CheckRun:
@@ -256,17 +270,37 @@ def fuzz(project: Project, budget: float) -> CheckRun:
     cmd = ["forge", "test", "--json", "--match-test", prefix, "--fuzz-timeout", each]
     env = {"FOUNDRY_INVARIANT_TIMEOUT": each}
     results = outcomes(run(cmd, project.copy("fuzz"), budget, env).json())
-    findings, calls = [], 0
+    findings, calls, campaigns = [], 0, {}
     for name, result in results.items():
-        kind = result["kind"].get("Invariant") or {}
-        calls += kind.get("calls", 0) + (result["kind"].get("Fuzz") or {}).get("runs", 0)
-        if result["status"] == BROKEN:
-            findings.append(Finding("forge test", "broken-property", "high", reason(result), function=name))
-        for target, metric in (kind.get("metrics") or {}).items():
-            if metric["calls"] and metric["reverts"] / metric["calls"] > 0.9:
-                message = f"{metric['reverts']} of {metric['calls']} calls to {target} revert, so it is hardly tested"
-                findings.append(Finding("reentrix", "fuzz-target-reverts", "low", message, function=name))
-    return CheckRun("fuzz", note=f"{len(results)} properties, {calls:,} calls", findings=findings)
+        calls += (result["kind"].get("Fuzz") or {}).get("runs", 0)
+        # The invariants of a contract share one run, so each one repeats the same counts.
+        campaigns[name.rpartition(".")[0]] = (result["kind"].get("Invariant") or {}).get("metrics") or {}
+        if result["status"] != BROKEN:
+            continue
+        if name.endswith(".setUp()"):
+            findings.append(Finding("forge test", "failing-test", "medium", reason(result), function=name))
+        else:
+            findings.append(Finding("forge test", "broken-property", "high", reason(result) + sequence(result), function=name))
+    totals: dict[str, list[int]] = {}
+    for metrics in campaigns.values():
+        for target, metric in metrics.items():
+            total = totals.setdefault(target, [0, 0])
+            total[0] += metric["calls"]
+            total[1] += metric["reverts"] + metric.get("discards", 0)
+    fuzzed = []
+    for target, (made, wasted) in sorted(totals.items()):
+        fuzzed.append({"function": target, "calls": made, "succeeded": made - wasted})
+        calls += made
+        if made and wasted / made > 0.9:
+            message = f"{wasted} of {made} calls revert or are discarded, so it is hardly tested"
+            findings.append(Finding("reentrix", "fuzz-target-reverts", "low", message, function=target))
+    return CheckRun("fuzz", note=f"{len(results)} properties, {calls:,} calls", findings=findings, data={"fuzzed": fuzzed})
+
+
+def sequence(result: dict) -> str:
+    """The calls that break an invariant, as forge shortened them."""
+    _, steps = (result.get("counterexample") or {}).get("Sequence") or (0, [])
+    return "".join(f"; {number}. {step['func_name']}({step['raw_args']})" for number, step in enumerate(steps, 1))
 
 
 def medusa(project: Project, budget: float) -> CheckRun:
