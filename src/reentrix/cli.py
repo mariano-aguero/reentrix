@@ -13,7 +13,7 @@ from .model import SEVERITIES, CheckRun
 from .project import Project
 from .shell import CheckError, run
 from .tools import doctor, setup
-from .verify import verify
+from .verify import NO_FIX, verify
 
 QUICK = {
     "suite": quality.suite,
@@ -90,9 +90,9 @@ def parse() -> argparse.Namespace:
     scan_cmd.add_argument("--out", type=Path, help="report folder (default <project>/.reentrix)")
     scan_cmd.add_argument("--fail-on", choices=SEVERITIES, help="exit 1 on a finding this severe or worse")
 
-    verify_cmd = commands.add_parser("verify", parents=[common], help="settle a suspected bug, and a fix, with a test")
-    verify_cmd.add_argument("proof", type=Path, help="test that passes while the bug exists, written as if in the test folder")
-    verify_cmd.add_argument("--fix", type=Path, help="patch to judge with the proof and the project's suite")
+    verify_cmd = commands.add_parser("verify", parents=[common], help="settle suspected bugs, and their fixes, with tests")
+    verify_cmd.add_argument("proofs", nargs="+", type=Path, metavar="proof", help="test that passes while the bug exists, written as if in the test folder")
+    verify_cmd.add_argument("--fix", nargs="+", default=[], type=Path, help="patch to judge with the project's suite: one for every proof, or one for each in the same order, with - for none")
     return parser.parse_args()
 
 
@@ -113,10 +113,20 @@ def main() -> int:
         return 2
 
 
+def check_files(proofs: list[Path], fixes: list[Path]) -> None:
+    missing = [str(path) for path in proofs + fixes if path != NO_FIX and not path.is_file()]
+    if missing:
+        raise CheckError("failed", f"no such file, looking from {Path.cwd()}: {', '.join(missing)}")
+    if len(fixes) not in (0, 1, len(proofs)):
+        raise CheckError("failed", f"{len(fixes)} fixes for {len(proofs)} proofs: give one for all of them, or one for each")
+
+
 def work(args: argparse.Namespace) -> int:
     root = args.project.resolve()
     if not (root / "foundry.toml").exists() and not hardhat.config_file(root):
         raise CheckError("failed", f"{root} has no foundry.toml or hardhat.config file")
+    if args.command == "verify":
+        check_files(args.proofs, args.fix)
     out = (args.out or root / ".reentrix") if args.command == "scan" else None
     if out:
         try:
@@ -127,15 +137,17 @@ def work(args: argparse.Namespace) -> int:
         raise CheckError("failed", "this project sets ffi = true, so its tests can run any command here; read them, then pass --allow-ffi")
     with tempfile.TemporaryDirectory(prefix="reentrix-") as folder:
         # Tools print resolved paths, and macOS puts the temporary folder behind a link.
-        project = Project(root, Path(folder).resolve(), args.budget)
+        project = Project(root, Path(folder).resolve(), args.budget, args.proofs if args.command == "verify" else [])
         if args.fork_url:
             project.fork["FOUNDRY_ETH_RPC_URL"] = args.fork_url
         if args.fork_block:
             project.fork["FOUNDRY_FORK_BLOCK_NUMBER"] = str(args.fork_block)
         if args.command == "verify":
-            result = verify(project, args.proof, args.fix, args.budget)
-            print(json.dumps(result, indent=2))
-            return 0 if result["proof"] == "confirmed" and result.get("fix") != "rejected" else 1
+            results = verify(project, args.fix, args.budget)
+            print(json.dumps(results if len(results) > 1 else results[0], indent=2))
+            if any(result.get("fix") == "not judged" for result in results):
+                return 2
+            return int(any(result["proof"] != "confirmed" or result.get("fix") == "rejected" for result in results))
         unknown = [file for file in args.files if not (project.base / file).is_file()]
         if unknown:
             raise CheckError("failed", f"--files names files that are not in the project: {', '.join(unknown)}")

@@ -140,6 +140,12 @@ reentrix scan examples/vault
 reentrix verify examples/vault examples/vault/poc/VaultPoC.t.sol --fix examples/vault/fix.patch
 ```
 
+To settle several bugs, pass all their tests in one command: the project compiles once, plus once for each patch. Give one patch for all of them, or one for each in the same order, with `-` for a test that has no patch.
+
+```
+reentrix verify path/to/project A.t.sol B.t.sol --fix a.patch b.patch
+```
+
 A fix that `holds` stopped that one test. It can still leave another way in.
 
 ## How much it finds

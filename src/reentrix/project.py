@@ -12,6 +12,11 @@ from . import hardhat
 from .shell import CheckError, run
 
 
+# Forge compiles again when these differ between two commands. Dynamic linking rewrites
+# test files before compiling, which shifts every position in the AST.
+BUILD = ["--build-info", "--ast", "--no-dynamic-test-linking"]
+
+
 def walk(node):
     """Yield every AST node under `node`, itself included."""
     stack = [node]
@@ -72,7 +77,7 @@ class Unit:
 
 
 class Project:
-    def __init__(self, root: Path, work: Path, timeout: float):
+    def __init__(self, root: Path, work: Path, timeout: float, proofs: list[Path] = []):
         self.root = root
         self.work = work
         self.base = self.copy("base", root)
@@ -82,6 +87,7 @@ class Project:
         self.config = run(["forge", "config", "--json"], self.base, 60).json()
         self.src = self.config["src"].rstrip("/") + "/"
         self.test = self.config["test"].rstrip("/") + "/"
+        self.proofs = [self._place(proof.resolve()) for proof in proofs]
         self.focus: list[str] = []  # files to mutate; empty means all
         self.fork: dict[str, str] = {}  # settings that point forge at a live chain
         self.units: list[Unit] = []
@@ -99,12 +105,22 @@ class Project:
         subprocess.run(["cp", *clone, str(source or self.base), str(target)], check=True)
         return target
 
+    def _place(self, proof: Path) -> str:
+        """Put a proof in the test folder of the copy, or leave it where it already is in there."""
+        tests = self.root / self.test
+        inside = proof.is_relative_to(tests)
+        target = (Path(self.test) / (proof.relative_to(tests) if inside else proof.name)).as_posix()
+        if not inside:
+            if (self.base / target).exists():
+                raise CheckError("failed", f"{target} already exists in the project; rename the proof")
+            (self.base / target).parent.mkdir(exist_ok=True)
+            shutil.copy(proof, self.base / target)
+        return target
+
     def _build(self, timeout: float) -> None:
         for folder in (self.config["out"], self.config["cache_path"]):
             shutil.rmtree(self.base / folder, ignore_errors=True)
-        # Dynamic linking rewrites test files before compiling, which shifts every position in the AST.
-        cmd = ["forge", "build", "--build-info", "--ast", "--no-dynamic-test-linking"]
-        built = run(cmd, self.base, timeout)
+        built = run(["forge", "build", *BUILD], self.base, timeout)
         if built.code != 0:
             raise CheckError("failed", f"the project does not compile:\n{built.stderr[-2000:]}")
         for path in sorted((self.base / self.config["out"] / "build-info").glob("*.json")):

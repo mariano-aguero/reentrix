@@ -111,6 +111,39 @@ class Verify(unittest.TestCase):
                 code, result = self.verify(VAULT, proof)
                 self.assertEqual((code, result["proof"]), (1, "not confirmed"))
 
+    def test_several_proofs_are_judged_apart(self):
+        with tempfile.TemporaryDirectory() as folder:
+            vault = Path(folder, "vault")
+            shutil.copytree(VAULT, vault)
+            bugs = vault / "test/bugs"
+            bugs.mkdir()
+            header = 'pragma solidity ^0.8.20; import { Vault } from "../../src/Vault.sol";'
+            owner, wrong = bugs / "Owner.t.sol", bugs / "Wrong.t.sol"
+            owner.write_text(header + "contract Stranger { function take(Vault v) public { v.setOwner(address(this)); } }"
+                             "contract Owner { function test_taken() public { Vault v = new Vault(); Stranger s = new Stranger();"
+                             " s.take(v); require(v.owner() == address(s)); } }")
+            wrong.write_text(header + "contract Wrong { function test_wrong() public { require(new Vault().fee() == 9); } }")
+            good, stale = VAULT / "fix.patch", Path(folder, "stale.patch")
+            stale.write_text(good.read_text().replace("uint256 balance = ", "uint256 other = "))
+            code, results = self.verify(vault, owner, wrong, self.proof, "--fix", good, "-", stale)
+            _, unfixed = self.verify(vault, owner, self.proof, "--fix", good, "-")
+        self.assertEqual(code, 2)
+        # The good fix also stops the third proof, which must not count as a broken suite.
+        self.assertEqual([(r["file"], r["proof"], r.get("fix")) for r in results], [
+            ("test/bugs/Owner.t.sol", "confirmed", "holds"),
+            ("test/bugs/Wrong.t.sol", "not confirmed", None),
+            ("test/VaultPoC.t.sol", "confirmed", "not judged"),
+        ])
+        self.assertEqual([r.get("fix") for r in unfixed], ["holds", None])
+
+    def test_a_wrong_path_or_count_stops_before_compiling(self):
+        done = reentrix("verify", VAULT, "Missing.t.sol")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("no such file", done.stderr)
+        done = reentrix("verify", VAULT, *[self.proof] * 3, "--fix", *[VAULT / "fix.patch"] * 2)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("2 fixes for 3 proofs", done.stderr)
+
 
 class Accounts(unittest.TestCase):
     def test_flags_only_the_functions_open_to_anyone(self):

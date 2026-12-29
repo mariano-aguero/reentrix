@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor bump can change behavior.
 
+## 0.8.0
+
+- `verify` takes several tests, and one patch for all of them or one for each, with `-` for none. It compiles the project once, plus once for each patch. Before, almost every step of every bug compiled it again. With several tests it prints a list.
+- The tests given to `verify` do not count as part of the suite, so a patch that also stops the test of another bug is no longer rejected for it.
+- A test that is already in a subfolder of the test folder stays there, so its relative imports work.
+- A patch that does not apply, does not compile or runs out of time is `not judged`, with exit code 2, and the other results are kept.
+- `verify` stops at once when a path does not exist. `--fix` now goes after the tests.
+
 ## 0.7.0
 
 - `fuzz` reports every broken invariant of a contract, not only the first one, with the calls that break it. It counts calls discarded by `vm.assume` as not tested, and lists how many calls to each function succeeded.
