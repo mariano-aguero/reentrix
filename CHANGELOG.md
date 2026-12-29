@@ -4,6 +4,8 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor b
 
 ## Unreleased
 
+## 0.6.0
+
 - New check, `accounts`: functions where anyone can change the record of another user. On 17 audits it had not seen it reported 2 known bugs, one of them missed by every other check. The [benchmark](benchmark/README.md#the-accounts-check) has the numbers and the noise.
 - `access` accepts a call such as `roles.checkRole(ROLE, msg.sender)` as a check when the interface leaves out `view`, and follows `Base.f()` to that version of the function.
 
